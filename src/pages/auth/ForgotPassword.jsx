@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
 import { forgotPassword } from "../../services/schoolDataService";
@@ -9,6 +9,16 @@ function ForgotPassword() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,10 +37,29 @@ function ForgotPassword() {
       const result = await forgotPassword({ email });
 
       setMessage(result.message);
+      setResendCooldown(60);
     } catch (err) {
       setError(err.message || "Unable to connect to the server.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (resending || resendCooldown > 0 || !email) return;
+
+    setError("");
+    try {
+      setResending(true);
+
+      const result = await forgotPassword({ email });
+
+      setMessage(result.message || "A new password reset link has been sent.");
+      setResendCooldown(60);
+    } catch (err) {
+      setError(err.message || "Unable to resend reset link.");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -69,12 +98,42 @@ function ForgotPassword() {
               you don't see the email.
             </p>
 
-            <Link
-              to="/login"
-              className="block w-full rounded-md bg-blue-600 px-4 py-2.5 text-center font-medium text-white transition hover:bg-blue-700"
-            >
-              Back to login
-            </Link>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-slate-600">Didn't receive the email?</span>
+                <button
+                  type="button"
+                  disabled={resending || resendCooldown > 0}
+                  onClick={handleResend}
+                  className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-800 disabled:cursor-not-allowed disabled:text-slate-400"
+                >
+                  {resending
+                    ? "Resending..."
+                    : resendCooldown > 0
+                      ? `Resend link in ${resendCooldown}s`
+                      : "Resend reset link"}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMessage("");
+                  setError("");
+                }}
+                className="block w-full text-center text-xs font-medium text-slate-500 hover:text-slate-700 hover:underline"
+              >
+                Use a different email address
+              </button>
+              <Link
+                to="/login"
+                className="block w-full rounded-md bg-blue-600 px-4 py-2.5 text-center font-medium text-white transition hover:bg-blue-700"
+              >
+                Back to login
+              </Link>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">

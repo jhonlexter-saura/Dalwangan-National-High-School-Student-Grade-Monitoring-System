@@ -167,6 +167,17 @@ function AdminIntegrations() {
     status: "untested",
     message: "Credentials have not yet been tested.",
   });
+  const [resendAccessCooldown, setResendAccessCooldown] = useState(0);
+  const [resendPinCooldown, setResendPinCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendAccessCooldown <= 0 && resendPinCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendAccessCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+      setResendPinCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendAccessCooldown, resendPinCooldown]);
 
   useEffect(() => {
     if (!accessToken || !sessionExpiresAt) {
@@ -297,6 +308,7 @@ function AdminIntegrations() {
         const result = await requestIntegrationAccessCode(accessEmail);
         setAccessChallengeId(result.challengeId);
         setSecurityError("");
+        setResendAccessCooldown(60);
         showToast(result.message, "success");
       } else {
         const result = await verifyIntegrationAccessCode(accessChallengeId, accessCode);
@@ -317,6 +329,23 @@ function AdminIntegrations() {
     }
   }
 
+  async function handleResendAccessCode() {
+    if (accessBusy || resendAccessCooldown > 0 || !accessEmail.trim()) return;
+    setAccessBusy(true);
+    setSecurityError("");
+    try {
+      const result = await requestIntegrationAccessCode(accessEmail);
+      setAccessChallengeId(result.challengeId);
+      setAccessCode("");
+      setResendAccessCooldown(60);
+      showToast("A new verification code has been sent to the super user.", "success");
+    } catch (err) {
+      setSecurityError(err.message || "Unable to resend verification code.");
+    } finally {
+      setAccessBusy(false);
+    }
+  }
+
   async function requestApprovedChange(action, payload, onApprove) {
     setApprovalRequesting(true);
     setSecurityError("");
@@ -325,15 +354,41 @@ function AdminIntegrations() {
       setApproval({
         approvalId: result.approvalId,
         action,
+        payload,
         pin: "",
         onApprove,
         error: "",
       });
+      setResendPinCooldown(60);
       showToast(result.message, "success", 6500);
     } catch (err) {
       setError(err.message || "Unable to request super-user approval.");
     } finally {
       setApprovalRequesting(false);
+    }
+  }
+
+  async function handleResendApprovalPin() {
+    if (!approval || approvalBusy || resendPinCooldown > 0) return;
+    setApprovalBusy(true);
+    setApproval((current) => ({ ...current, error: "" }));
+    try {
+      const result = await requestIntegrationChangeApproval(approval.action, approval.payload);
+      setApproval((current) => ({
+        ...current,
+        approvalId: result.approvalId,
+        pin: "",
+        error: "",
+      }));
+      setResendPinCooldown(60);
+      showToast("A new approval PIN has been sent to the super user.", "success");
+    } catch (err) {
+      setApproval((current) => ({
+        ...current,
+        error: err.message || "Unable to resend approval PIN.",
+      }));
+    } finally {
+      setApprovalBusy(false);
     }
   }
 
@@ -1493,13 +1548,17 @@ function AdminIntegrations() {
                   autoFocus
                 />
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between text-xs pt-1">
                 <button
                   type="button"
-                  onClick={() => { setAccessChallengeId(""); setAccessCode(""); setSecurityError(""); }}
-                  className="text-sm font-medium text-blue-700 hover:text-blue-900"
+                  disabled={accessBusy || resendAccessCooldown > 0}
+                  onClick={handleResendAccessCode}
+                  className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:text-blue-900 disabled:cursor-not-allowed disabled:text-slate-400"
                 >
-                  Use a different super-user email
+                  <RefreshCw size={12} className={accessBusy ? "animate-spin" : ""} />
+                  {resendAccessCooldown > 0
+                    ? `Resend code in ${resendAccessCooldown}s`
+                    : "Resend verification code"}
                 </button>
                 {accessCode && (
                   <button
@@ -1510,6 +1569,19 @@ function AdminIntegrations() {
                     Clear code
                   </button>
                 )}
+              </div>
+              <div className="text-center pt-1 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccessChallengeId("");
+                    setAccessCode("");
+                    setSecurityError("");
+                  }}
+                  className="text-xs font-medium text-slate-500 hover:text-slate-700 hover:underline"
+                >
+                  Use a different super-user email
+                </button>
               </div>
             </div>
           )}
@@ -1866,7 +1938,21 @@ function AdminIntegrations() {
                 autoFocus
               />
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+              <span className="text-[11px] text-slate-400">Didn't receive the PIN?</span>
+              <button
+                type="button"
+                disabled={approvalBusy || resendPinCooldown > 0}
+                onClick={handleResendApprovalPin}
+                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:text-blue-900 disabled:cursor-not-allowed disabled:text-slate-400"
+              >
+                <RefreshCw size={12} className={approvalBusy ? "animate-spin" : ""} />
+                {resendPinCooldown > 0
+                  ? `Resend PIN in ${resendPinCooldown}s`
+                  : "Resend PIN"}
+              </button>
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={() => setApproval(null)} disabled={approvalBusy} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
               <button type="submit" disabled={approvalBusy || approval.pin.length !== 8} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">{approvalBusy ? "Verifying…" : "Approve and apply change"}</button>
             </div>
