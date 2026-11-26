@@ -11,7 +11,12 @@ async function getMyNotifications(req, res) {
       readAt: null,
     });
 
-    return res.json({ notifications, unreadCount });
+    return res.json({
+      success: true,
+      message: "Notifications retrieved successfully",
+      notifications,
+      unreadCount,
+    });
   } catch (error) {
     console.error("Failed to load notifications:", error.message);
     return res.status(500).json({ error: "Failed to load notifications" });
@@ -24,7 +29,7 @@ async function markAllRead(req, res) {
       { recipient: req.authenticatedUser._id, readAt: null },
       { $set: { readAt: new Date() } }
     );
-    return res.json({ message: "Notifications marked as read" });
+    return res.json({ success: true, message: "Notifications marked as read" });
   } catch (error) {
     console.error("Failed to mark notifications read:", error.message);
     return res.status(500).json({ error: "Failed to update notifications" });

@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Score = require("../models/Score");
 const Student = require("../models/Student");
 const Class = require("../models/Class");
@@ -8,6 +9,7 @@ const Teacher = require("../models/Teacher");
 const Gradebook = require("../models/Gradebook");
 const Notification = require("../models/Notification");
 const { requireAuthenticatedUser } = require("../middleware/authorization");
+const { validateObjectId } = require("../middleware/validateObjectId");
 const { lockGradebookForScore } = require("../middleware/gradebookLock");
 const {
   dataModificationLimiter,
@@ -17,6 +19,10 @@ const { validateScoreInput } = require("../middleware/validation");
 const { logAudit } = require("../services/auditLogger");
 
 const router = express.Router();
+
+const validateClassId = validateObjectId("classId", "Invalid class ID");
+const validateActivityId = validateObjectId("activityId", "Invalid activity ID");
+const validateAssignmentId = validateObjectId("assignmentId", "Invalid subject assignment ID");
 
 // GET all scores
 router.get("/", searchFilterLimiter, async (req, res) => {
@@ -37,7 +43,7 @@ router.get("/", searchFilterLimiter, async (req, res) => {
 });
 
 // GET scores for a class
-router.get("/class/:classId", searchFilterLimiter, async (req, res) => {
+router.get("/class/:classId", searchFilterLimiter, validateClassId, async (req, res) => {
   try {
     const scores = await Score.find({
       class: req.params.classId,
@@ -56,7 +62,7 @@ router.get("/class/:classId", searchFilterLimiter, async (req, res) => {
 });
 
 // GET scores for an activity
-router.get("/activity/:activityId", searchFilterLimiter, async (req, res) => {
+router.get("/activity/:activityId", searchFilterLimiter, validateActivityId, async (req, res) => {
   try {
     const scores = await Score.find({
       activity: req.params.activityId,
@@ -74,7 +80,7 @@ router.get("/activity/:activityId", searchFilterLimiter, async (req, res) => {
   }
 });
 
-router.get("/assignment/:assignmentId", searchFilterLimiter, async (req, res) => {
+router.get("/assignment/:assignmentId", searchFilterLimiter, validateAssignmentId, async (req, res) => {
   try {
     const scores = await Score.find({ subjectAssignment: req.params.assignmentId })
       .populate("student")
@@ -107,7 +113,18 @@ router.post("/", requireAuthenticatedUser, dataModificationLimiter, lockGradeboo
       score === undefined
     ) {
       return res.status(400).json({
-        error: "Student, class, activity, and score are required",
+        error: "Student, class, subject assignment, activity, and score are required",
+      });
+    }
+
+    if (
+      !mongoose.isValidObjectId(studentId) ||
+      !mongoose.isValidObjectId(classId) ||
+      !mongoose.isValidObjectId(subjectAssignmentId) ||
+      !mongoose.isValidObjectId(activityId)
+    ) {
+      return res.status(400).json({
+        error: "Invalid student, class, subject assignment, or activity ID",
       });
     }
 

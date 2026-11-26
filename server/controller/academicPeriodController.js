@@ -209,7 +209,7 @@ async function deletePeriod(req, res) {
       },
     });
 
-    return res.json({ success: true });
+    return res.json({ success: true, message: "Academic period deleted successfully" });
   } catch (error) {
     console.error("Delete academic period error:", error);
     return res.status(500).json({ error: "Failed to delete academic period" });

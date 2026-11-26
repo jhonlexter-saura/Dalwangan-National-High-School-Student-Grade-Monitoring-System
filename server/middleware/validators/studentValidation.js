@@ -65,11 +65,35 @@ function validateStudentProfile(profile) {
 function validateCreateStudentBody(req, res, next) {
   const { studentId, name, email, gradeLevel, section, schoolYear } = req.body || {};
 
-  if (!studentId || !name || !email || !gradeLevel || !section || !schoolYear) {
+  const normalized = {
+    studentId: typeof studentId === "string" ? studentId.trim() : "",
+    name: typeof name === "string" ? name.trim() : "",
+    email: typeof email === "string" ? email.trim().toLowerCase() : "",
+    gradeLevel:
+      gradeLevel === undefined || gradeLevel === null || gradeLevel === ""
+        ? Number.NaN
+        : Number(gradeLevel),
+    section: typeof section === "string" ? section.trim() : "",
+    schoolYear: typeof schoolYear === "string" ? schoolYear.trim() : "",
+  };
+
+  if (
+    !normalized.studentId ||
+    !normalized.name ||
+    !normalized.email ||
+    Number.isNaN(normalized.gradeLevel) ||
+    !normalized.section ||
+    !normalized.schoolYear
+  ) {
     return res.status(400).json({ error: "All student fields are required" });
   }
 
-  req.studentData = { studentId, name, email, gradeLevel, section, schoolYear };
+  const validationMessage = validateStudentProfile(normalized);
+  if (validationMessage) {
+    return res.status(400).json({ error: validationMessage });
+  }
+
+  req.studentData = normalized;
   next();
 }
 
@@ -78,6 +102,9 @@ function validateStudentIdsBody(req, res, next) {
   const { studentIds } = req.body || {};
   if (!Array.isArray(studentIds) || studentIds.length === 0) {
     return res.status(400).json({ error: "studentIds array is required" });
+  }
+  if (!studentIds.every((id) => mongoose.isValidObjectId(id))) {
+    return res.status(400).json({ error: "All studentIds must be valid student IDs" });
   }
   req.studentIds = studentIds;
   next();

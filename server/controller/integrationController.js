@@ -65,6 +65,7 @@ async function getPublicSettings(req, res) {
     const settings = await readSettings();
     return res.json({
       success: true,
+      message: "Public integration settings loaded.",
       settings: {
         googleSignIn: settings.googleSignIn,
         recaptcha: settings.recaptcha,
@@ -93,7 +94,10 @@ async function requestAccess(req, res) {
         .status(503)
         .json({ error: "Super-user access is not configured on this server." });
     }
-    if (!suppliedEmail || suppliedEmail !== configuredEmail) {
+    if (!suppliedEmail) {
+      return res.status(400).json({ error: "Super-user email is required." });
+    }
+    if (suppliedEmail !== configuredEmail) {
       return res.status(403).json({ error: "The super-user email could not be verified." });
     }
 
@@ -227,6 +231,7 @@ async function verifyAccess(req, res) {
     res.set("Cache-Control", "no-store");
     return res.json({
       success: true,
+      message: "Integration access verified.",
       accessToken,
       expiresAt: sessionExpiresAt,
       expiresInSeconds: INTEGRATION_SESSION_LIFETIME_MS / 1000,
@@ -374,6 +379,7 @@ async function getSettings(req, res) {
   try {
     return res.json({
       success: true,
+      message: "Integration settings loaded.",
       settings: await readSettings(),
       customConfig: getCustomConfigStatus(),
     });

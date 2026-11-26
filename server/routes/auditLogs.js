@@ -2,6 +2,7 @@ const express = require("express");
 
 const { requireAdmin } = require("../middleware/authorization");
 const { parsePagination } = require("../middleware/parsePagination");
+const { validateObjectId } = require("../middleware/validateObjectId");
 const {
   cloudExportsLimiter,
   searchFilterLimiter,
@@ -16,6 +17,6 @@ router.get("/", requireAdmin, searchFilterLimiter, buildAuditLogFilter, parsePag
 // Must stay above "/:id", otherwise "export" would be treated as an id
 router.get("/export", requireAdmin, cloudExportsLimiter, buildAuditLogFilter, controller.exportAuditLogs);
 
-router.get("/:id", requireAdmin, searchFilterLimiter, controller.getAuditLogById);
+router.get("/:id", requireAdmin, searchFilterLimiter, validateObjectId("id", "Invalid audit log ID"), controller.getAuditLogById);
 
 module.exports = router;

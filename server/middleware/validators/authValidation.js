@@ -21,11 +21,11 @@ function validateLoginBody(req, res, next) {
 function validateGoogleBody(req, res, next) {
   const { credential } = req.body || {};
 
-  if (typeof credential !== "string" || !credential) {
+  if (typeof credential !== "string" || !credential.trim()) {
     return res.status(400).json({ error: "Google credential is required" });
   }
 
-  req.googleCredential = credential;
+  req.googleCredential = credential.trim();
   next();
 }
 
@@ -33,7 +33,7 @@ function validateGoogleBody(req, res, next) {
 function validateForgotPasswordBody(req, res, next) {
   const { email } = req.body || {};
 
-  if (!email || typeof email !== "string") {
+  if (typeof email !== "string" || !email.trim()) {
     return res.status(400).json({ error: "Email is required" });
   }
 
@@ -45,7 +45,7 @@ function validateForgotPasswordBody(req, res, next) {
 function validateResetPasswordBody(req, res, next) {
   const { token, password } = req.body || {};
 
-  if (!token || typeof token !== "string" || !password) {
+  if (typeof token !== "string" || !token.trim() || !password) {
     return res.status(400).json({ error: "Token and new password are required" });
   }
 
@@ -55,7 +55,7 @@ function validateResetPasswordBody(req, res, next) {
     });
   }
 
-  req.resetPasswordData = { token, password };
+  req.resetPasswordData = { token: token.trim(), password };
   next();
 }
 

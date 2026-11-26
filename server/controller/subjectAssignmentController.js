@@ -210,7 +210,7 @@ async function deleteAssignment(req, res) {
       details: { assignmentId: assignment._id, subject: assignment.subject },
     });
 
-    return res.json({ message: "Subject assignment removed successfully" });
+    return res.json({ success: true, message: "Subject assignment removed successfully" });
   } catch (error) {
     console.error("Failed to delete subject assignment:", error.message);
     return res.status(500).json({ error: "Failed to delete subject assignment" });

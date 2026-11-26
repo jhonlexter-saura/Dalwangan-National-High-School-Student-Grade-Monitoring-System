@@ -69,6 +69,15 @@ function buildAuditLogQuery(params) {
 
 /** Middleware: stores the built query on req.auditFilter for the controller. */
 function buildAuditLogFilter(req, res, next) {
+  const { timeframe, startDate, endDate } = req.query;
+  if (!timeframe || !["today", "week", "month"].includes(timeframe)) {
+    if (startDate && Number.isNaN(new Date(startDate).getTime())) {
+      return res.status(400).json({ error: "Invalid start date filter" });
+    }
+    if (endDate && Number.isNaN(new Date(endDate).getTime())) {
+      return res.status(400).json({ error: "Invalid end date filter" });
+    }
+  }
   req.auditFilter = buildAuditLogQuery(req.query);
   next();
 }

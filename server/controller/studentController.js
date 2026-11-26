@@ -42,6 +42,7 @@ async function enrollBatch(req, res, classId, classData, studentIds) {
   const updatedClass = await Class.findById(classId).populate("teacher").populate("students");
 
   res.json({
+    success: true,
     message: `${newlyAddedIds.length} student(s) added successfully`,
     class: updatedClass,
     addedCount: newlyAddedIds.length,
@@ -276,6 +277,12 @@ async function createStudent(req, res) {
     res.status(201).json(student);
   } catch (error) {
     console.error("Error creating student:", error.message);
+    if (error.code === 11000) {
+      return res.status(409).json({ error: "Student ID or email already exists" });
+    }
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ error: error.message });
+    }
     res.status(500).json({ error: "Failed to create student" });
   }
 }
@@ -358,7 +365,7 @@ async function addStudentToClass(req, res) {
       },
     });
 
-    res.json({ message: "Student added to class successfully", class: updatedClass });
+    res.json({ success: true, message: "Student added to class successfully", class: updatedClass });
   } catch (error) {
     console.error("Error adding student to class:", error.message);
     res.status(500).json({ error: "Failed to add student to class" });
@@ -394,7 +401,7 @@ async function teacherAddStudentToClass(req, res) {
 
     const updatedClass = await Class.findById(classId).populate("teacher").populate("students");
 
-    res.json({ message: "Student added to class successfully", class: updatedClass });
+    res.json({ success: true, message: "Student added to class successfully", class: updatedClass });
   } catch (error) {
     console.error("Teacher add student error:", error.message);
     res.status(500).json({ error: "Failed to add student to class" });
@@ -429,7 +436,7 @@ async function removeStudentFromClass(req, res) {
       details: { studentId, classId },
     });
 
-    return res.json({ message: "Student removed from class", classId, studentId });
+    return res.json({ success: true, message: "Student removed from class", classId, studentId });
   } catch (error) {
     console.error("Remove student from class error:", error.message);
     return res.status(500).json({ error: "Failed to remove student from class" });

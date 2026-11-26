@@ -86,6 +86,9 @@ async function createTeacherClass(req, res) {
     res.status(201).json(populatedClass);
   } catch (error) {
     console.error("Create teacher class error:", error);
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ error: error.message });
+    }
     res.status(500).json({ error: "Failed to create class" });
   }
 }
@@ -119,6 +122,9 @@ async function createClass(req, res) {
     res.status(201).json(populatedClass);
   } catch (error) {
     console.error("Error creating class:", error.message);
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ error: error.message });
+    }
     res.status(500).json({ error: "Failed to create class" });
   }
 }
@@ -155,6 +161,9 @@ async function updateClass(req, res) {
     res.json(updated);
   } catch (error) {
     console.error("Error updating class:", error.message);
+    if (error.name === "ValidationError" || error.name === "CastError") {
+      return res.status(400).json({ error: error.message });
+    }
     res.status(500).json({ error: "Failed to update class" });
   }
 }
@@ -185,7 +194,7 @@ async function deleteClass(req, res) {
       },
     });
 
-    res.json({ message: "Class deleted successfully" });
+    res.json({ success: true, message: "Class deleted successfully" });
   } catch (error) {
     console.error("Error deleting class:", error.message);
     res.status(500).json({ error: "Failed to delete class" });

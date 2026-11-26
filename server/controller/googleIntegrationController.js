@@ -59,7 +59,11 @@ async function connect(req, res) {
     });
 
     const authUrl = generateGoogleAuthUrl(state);
-    return res.json({ success: true, authUrl });
+    return res.json({
+      success: true,
+      message: "Google OAuth URL generated.",
+      authUrl,
+    });
   } catch (error) {
     console.error("Google connect error:", error.message);
     return res.status(500).json({
@@ -133,6 +137,7 @@ async function getStatus(req, res) {
 
     return res.json({
       success: true,
+      message: "Google integration status retrieved.",
       available: isGoogleOAuthConfigured(),
       connected: Boolean(integration),
       email: integration?.googleEmail || "",

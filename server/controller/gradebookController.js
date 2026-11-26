@@ -66,8 +66,10 @@ async function getAssignmentGradebook(req, res) {
     return res.json({ grades, ...gradebookStatus(completeness, gradebook) });
   } catch (error) {
     console.error("Error fetching subject gradebook:", error.message);
+    const isNotFound =
+      error.message === "Subject assignment not found" || error.message === "Class not found";
     return res
-      .status(error.message === "Subject assignment not found" ? 404 : 500)
+      .status(isNotFound ? 404 : 500)
       .json({ error: error.message || "Failed to fetch subject gradebook" });
   }
 }
@@ -112,6 +114,10 @@ async function finalizeAssignmentGradebook(req, res) {
       return res
         .status(403)
         .json({ error: "You can only finalize your own subject assignments" });
+    }
+    const periodExists = await AcademicPeriod.exists({ _id: periodId });
+    if (!periodExists) {
+      return res.status(404).json({ error: "Academic period not found" });
     }
     const classGradebook = await Gradebook.findOne({
       class: assignment.class._id,
@@ -190,7 +196,7 @@ async function finalizeAssignmentGradebook(req, res) {
     }
     return res
       .status(201)
-      .json({ message: "Subject gradebook finalized", finalizedAt: gradebook.finalizedAt });
+      .json({ success: true, message: "Subject gradebook finalized", finalizedAt: gradebook.finalizedAt });
   } catch (error) {
     console.error("Error finalizing subject gradebook:", error.message);
     if (error.code === 11000) {
@@ -245,7 +251,7 @@ async function unlockAssignmentGradebook(req, res) {
     } catch (error) {
       console.error("Failed to prepare subject unlock notification:", error.message);
     }
-    return res.json({ message: "Subject gradebook unlocked", finalized: false });
+    return res.json({ success: true, message: "Subject gradebook unlocked", finalized: false });
   } catch (error) {
     console.error("Error unlocking subject gradebook:", error.message);
     return res.status(500).json({ error: "Failed to unlock subject gradebook" });
@@ -353,6 +359,11 @@ async function finalizeClassGradebook(req, res) {
       }
     }
 
+    const periodExists = await AcademicPeriod.exists({ _id: periodId });
+    if (!periodExists) {
+      return res.status(404).json({ error: "Academic period not found" });
+    }
+
     // Completeness gate
     const completeness = await isGradebookComplete(classId, periodId);
     if (!completeness.complete) {
@@ -431,6 +442,7 @@ async function finalizeClassGradebook(req, res) {
     }
 
     return res.status(201).json({
+      success: true,
       message: "Gradebook finalized successfully",
       finalizedAt: gradebook.finalizedAt,
     });
@@ -503,7 +515,7 @@ async function unlockClassGradebook(req, res) {
       console.error("Failed to prepare teacher grade notification:", notificationError.message);
     }
 
-    return res.json({ message: "Gradebook unlocked successfully", finalized: false });
+    return res.json({ success: true, message: "Gradebook unlocked successfully", finalized: false });
   } catch (error) {
     console.error("Error unlocking gradebook:", error.message);
     return res.status(500).json({ error: "Failed to unlock gradebook" });

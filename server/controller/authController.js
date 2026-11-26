@@ -100,6 +100,7 @@ async function login(req, res) {
 
     return res.json({
       success: true,
+      message: "Login successful",
       user: safeUser(user),
       token: createAccessToken(user._id),
     });
@@ -160,6 +161,7 @@ async function googleLogin(req, res) {
 
     return res.json({
       success: true,
+      message: "Google sign-in successful",
       user: safeUser(user),
       token: createAccessToken(user._id),
     });

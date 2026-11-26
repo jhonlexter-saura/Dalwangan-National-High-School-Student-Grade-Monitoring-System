@@ -43,6 +43,7 @@ apiV1.get("/data", publicEndpointLimiter, (req, res) => {
     version: "v1",
     status: "active",
     name: "DNHS-SGMS API v1",
+    message: "API endpoints retrieved successfully",
     endpoints: {
       auth: "/api/v1/auth",
       passkeys: "/api/v1/auth/passkeys",
@@ -80,6 +81,10 @@ apiV1.use("/subject-assignments", subjectAssignmentRoutes);
 apiV1.use("/users", userRoutes);
 apiV1.use("/audit-logs", auditLogRoutes);
 
+apiV1.use((req, res) => {
+  res.status(404).json({ error: "API endpoint not found" });
+});
+
 // Mount API version 1
 app.use("/api/v1", apiV1);
 // Backwards compatibility alias for existing consumers
@@ -89,6 +94,18 @@ app.get("/", publicEndpointLimiter, (req, res) => {
   res.json({
     message: "DNHS-SGMS API is running",
   });
+});
+
+app.use((req, res) => {
+  res.status(404).json({ error: "Route not found" });
+});
+
+app.use((err, req, res, next) => {
+  if (err?.type === "entity.parse.failed") {
+    return res.status(400).json({ error: "Invalid JSON request body" });
+  }
+  console.error("Unhandled server error:", err);
+  return res.status(500).json({ error: "Internal server error" });
 });
 
 const PORT = process.env.PORT || 5000;

@@ -1,4 +1,9 @@
 const isText = (value) => typeof value === "string" && value.trim() !== "";
+const VALID_COMPONENT_KEYS = new Set(["written_work", "performance_task", "assessment"]);
+const isValidGradeLevel = (value) => {
+  const num = Number(value);
+  return Number.isInteger(num) && num >= 7 && num <= 12;
+};
 
 // Pure helper (unchanged logic): returns null when percentages don't total 100.
 function normalizeGradingSystem(gradingSystem) {
@@ -15,6 +20,18 @@ function normalizeGradingSystem(gradingSystem) {
       };
 
   if (normalizedGradingSystem.enabled) {
+    const validComponents = normalizedGradingSystem.components.every(
+      (component) =>
+        VALID_COMPONENT_KEYS.has(component?.key) &&
+        isText(component?.name) &&
+        Number.isFinite(Number(component?.percentage)) &&
+        Number(component.percentage) >= 0 &&
+        Number(component.percentage) <= 100
+    );
+    if (!validComponents) {
+      return null;
+    }
+
     const totalPercentage = normalizedGradingSystem.components.reduce(
       (sum, component) => sum + Number(component?.percentage || 0),
       0
@@ -31,7 +48,7 @@ function normalizeGradingSystem(gradingSystem) {
 // Shared by both create routes. Returns cleaned fields, or null if something is missing.
 function readClassFields(body) {
   const { name, section, gradeLevel, schoolYear } = body || {};
-  if (!isText(name) || !isText(section) || gradeLevel === undefined || !isText(schoolYear)) {
+  if (!isText(name) || !isText(section) || gradeLevel === undefined || gradeLevel === null || gradeLevel === "" || !isText(schoolYear)) {
     return null;
   }
   return {
@@ -50,6 +67,9 @@ function validateTeacherClassBody(req, res, next) {
       error: "Name, section, grade level, and school year are required",
     });
   }
+  if (!isValidGradeLevel(fields.gradeLevel)) {
+    return res.status(400).json({ error: "Grade level must be between 7 and 12" });
+  }
 
   const gradingSystem = normalizeGradingSystem(req.body.gradingSystem);
   if (!gradingSystem) {
@@ -67,6 +87,9 @@ function validateClassBody(req, res, next) {
     return res.status(400).json({
       error: "Class name, section, grade level, and school year are required",
     });
+  }
+  if (!isValidGradeLevel(fields.gradeLevel)) {
+    return res.status(400).json({ error: "Grade level must be between 7 and 12" });
   }
 
   const teacherId = req.body.teacher;
@@ -89,15 +112,21 @@ function validateClassUpdateBody(req, res, next) {
   const updates = {};
 
   for (const [key, value] of Object.entries({ name, section, schoolYear })) {
-    if (!value) continue;
+    if (value === undefined) continue;
     if (typeof value !== "string") {
       return res
         .status(400)
         .json({ error: "Name, section, and school year must be text" });
     }
+    if (!value.trim()) continue;
     updates[key] = value.trim();
   }
-  if (gradeLevel !== undefined) updates.gradeLevel = Number(gradeLevel);
+  if (gradeLevel !== undefined && gradeLevel !== null && gradeLevel !== "") {
+    if (!isValidGradeLevel(gradeLevel)) {
+      return res.status(400).json({ error: "Grade level must be between 7 and 12" });
+    }
+    updates.gradeLevel = Number(gradeLevel);
+  }
 
   req.classUpdates = updates;
   next();

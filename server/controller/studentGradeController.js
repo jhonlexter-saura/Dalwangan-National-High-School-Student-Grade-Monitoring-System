@@ -34,7 +34,11 @@ async function getMyClassPeriodGrade(req, res) {
     }).lean();
 
     if (!gradebook) {
-      return res.json({ available: false, reason: "not_finalized" });
+      return res.json({
+        available: false,
+        reason: "not_finalized",
+        message: "Grades are not finalized yet",
+      });
     }
 
     // Completeness check (defensive – should always pass if finalized)
@@ -43,6 +47,7 @@ async function getMyClassPeriodGrade(req, res) {
       return res.json({
         available: false,
         reason: "incomplete",
+        message: "Gradebook is incomplete",
         missingCategories: completeness.missingCategories,
       });
     }
@@ -56,6 +61,7 @@ async function getMyClassPeriodGrade(req, res) {
 
     return res.json({
       available: true,
+      message: "Student grade retrieved successfully",
       studentId: String(student._id),
       finalizedAt: gradebook.finalizedAt,
       ...gradeSummary,

@@ -109,7 +109,11 @@ async function registerOptions(req, res) {
       userId: user._id,
       expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
     });
-    return res.json({ options });
+    return res.json({
+      success: true,
+      message: "Passkey registration options generated.",
+      options,
+    });
   } catch (error) {
     console.error("Passkey registration options error:", error.message);
     return res.status(500).json({ error: "Unable to start passkey registration." });
@@ -169,7 +173,11 @@ async function registerVerify(req, res) {
       target: { entityType: "Passkey", entityId: String(passkey._id), name: passkey.deviceName },
       description: `Added passkey “${passkey.deviceName}”`,
     });
-    return res.json({ success: true, passkey: publicPasskey(passkey) });
+    return res.json({
+      success: true,
+      message: "Passkey registered successfully.",
+      passkey: publicPasskey(passkey),
+    });
   } catch (error) {
     if (error?.code === 11000) {
       return res.status(409).json({ error: "This passkey is already registered." });
@@ -186,7 +194,11 @@ async function listPasskeys(req, res) {
       .select("deviceName transports createdAt lastUsedAt")
       .sort({ createdAt: -1 })
       .lean();
-    return res.json({ passkeys });
+    return res.json({
+      success: true,
+      message: "Passkeys retrieved successfully.",
+      passkeys,
+    });
   } catch (error) {
     console.error("List passkeys error:", error.message);
     return res.status(500).json({ error: "Unable to load passkeys." });
@@ -248,7 +260,11 @@ async function loginOptions(req, res) {
       userId: user?._id || null,
       expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
     });
-    return res.json({ options });
+    return res.json({
+      success: true,
+      message: "Passkey authentication options generated.",
+      options,
+    });
   } catch (error) {
     console.error("Passkey login options error:", error.message);
     return res.status(500).json({ error: "Unable to start passkey sign-in." });
@@ -353,7 +369,12 @@ async function loginVerify(req, res) {
       await IntegrationSecurityGrant.deleteMany({ adminId: user._id, purpose: "access-session" });
     }
 
-    return res.json({ success: true, user: safeUser(user), token: createAccessToken(user._id) });
+    return res.json({
+      success: true,
+      message: "Passkey sign-in successful.",
+      user: safeUser(user),
+      token: createAccessToken(user._id),
+    });
   } catch (error) {
     console.error("Passkey login verification error:", error.message);
     return res.status(500).json({ error: "Passkey sign-in failed." });

@@ -255,6 +255,9 @@ async function updateActivity(req, res) {
     if (error.name === "ValidationError") {
       return res.status(400).json({ error: error.message });
     }
+    if (error.name === "CastError") {
+      return res.status(400).json({ error: `Invalid value for ${error.path}` });
+    }
     return res.status(500).json({ error: "Failed to update activity" });
   }
 }
@@ -295,7 +298,7 @@ async function deleteActivity(req, res) {
       description: `Deleted activity '${activity.title}' and its scores`,
     });
 
-    return res.json({ message: "Activity and associated scores deleted" });
+    return res.json({ success: true, message: "Activity and associated scores deleted" });
   } catch (error) {
     console.error("Error deleting activity:", error);
     return res.status(500).json({ error: "Failed to delete activity" });
