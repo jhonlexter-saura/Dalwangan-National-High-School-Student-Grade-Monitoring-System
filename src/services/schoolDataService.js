@@ -598,11 +598,11 @@ export function getAuditLogs(params = {}) {
     }
   });
   const qs = query.toString();
-  return request(`/audit-logs${qs ? `?${qs}` : ""}`);
+  return request(`/audit/logs${qs ? `?${qs}` : ""}`);
 }
 
 export function getAuditLogDetail(id) {
-  return request(`/audit-logs/${id}`);
+  return request(`/audit/logs/${id}`);
 }
 
 export async function exportAuditLogs(params = {}) {
@@ -613,7 +613,7 @@ export async function exportAuditLogs(params = {}) {
     }
   });
   const token = localStorage.getItem("dnhs_token");
-  const response = await fetch(`${API_URL}/audit-logs/export?${query.toString()}`, {
+  const response = await fetch(`${API_URL}/audit/logs/export?${query.toString()}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {
@@ -629,7 +629,7 @@ export async function getAuditLogExportData(params = {}) {
     if (value !== undefined && value !== "" && value !== null) query.set(key, String(value));
   });
   const token = localStorage.getItem("dnhs_token");
-  const response = await fetch(`${API_URL}/audit-logs/export?${query.toString()}`, {
+  const response = await fetch(`${API_URL}/audit/logs/export?${query.toString()}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   const data = await response.json().catch(() => ({}));
@@ -647,7 +647,7 @@ export function getAuditLogsExportUrl(params = {}) {
   const token = localStorage.getItem("dnhs_token");
   if (token) query.set("_token", token);
   const qs = query.toString();
-  return `http://localhost:5000/api/v1/audit-logs/export${qs ? `?${qs}` : ""}`;
+  return `http://localhost:5000/api/v1/audit/logs/export${qs ? `?${qs}` : ""}`;
 }
 
 export function getApiData() {

@@ -57,7 +57,7 @@ apiV1.get("/data", publicEndpointLimiter, (req, res) => {
       notifications: "/api/v1/notifications",
       subjectAssignments: "/api/v1/subjects/assignments",
       users: "/api/v1/users",
-      auditLogs: "/api/v1/audit-logs",
+      auditLogs: "/api/v1/audit/logs",
       googleIntegrations: "/api/v1/integrations/google",
       googleExports: "/api/v1/exports/google",
     },
@@ -79,7 +79,7 @@ apiV1.use("/grades", gradeRoutes);
 apiV1.use("/notifications", notificationRoutes);
 apiV1.use("/subjects/assignments", subjectAssignmentRoutes);
 apiV1.use("/users", userRoutes);
-apiV1.use("/audit-logs", auditLogRoutes);
+apiV1.use("/audit/logs", auditLogRoutes);
 
 apiV1.use((req, res) => {
   res.status(404).json({ error: "API endpoint not found" });

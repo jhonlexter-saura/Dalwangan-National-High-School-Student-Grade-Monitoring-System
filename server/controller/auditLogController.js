@@ -9,7 +9,7 @@ const GRADEBOOK_ACTIONS = [
   "CLASS_GRADEBOOK_UNLOCKED",
 ];
 
-// GET /api/audit-logs - paginated, filtered list + summary stats
+// GET /api/v1/audit/logs - paginated, filtered list + summary stats
 async function getAuditLogs(req, res) {
   try {
     await backfillAuditLogsIfEmpty();
@@ -47,7 +47,7 @@ async function getAuditLogs(req, res) {
   }
 }
 
-// GET /api/audit-logs/export - CSV (or JSON with ?format=json)
+// GET /api/v1/audit/logs/export - CSV (or JSON with ?format=json)
 async function exportAuditLogs(req, res) {
   try {
     const logs = await AuditLog.find(req.auditFilter)
@@ -71,7 +71,7 @@ async function exportAuditLogs(req, res) {
   }
 }
 
-// GET /api/audit-logs/:id - single record
+// GET /api/v1/audit/logs/:id - single record
 async function getAuditLogById(req, res) {
   try {
     const log = await AuditLog.findById(req.params.id).lean();
