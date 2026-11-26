@@ -32,7 +32,7 @@ function validationError(message) {
   return error;
 }
 
-// Shared error response for the custom-config route (used by middleware and controller).
+// Shared error response for the /config/custom route (used by middleware and controller).
 function respondCustomConfigError(res, error) {
   console.error("Update custom integration configuration error:", error.message);
   const statusCode = error.statusCode || 500;

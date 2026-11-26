@@ -88,7 +88,7 @@ function approvalRequest(body) {
 
 /* ---------- security routes ---------- */
 
-/** POST /security/verify-access -> req.verifyAccess = { challengeId, code } */
+/** POST /security/access/verify -> req.verifyAccess = { challengeId, code } */
 function validateVerifyAccessBody(req, res, next) {
   res.set("Cache-Control", "no-store");
   const { challengeId, code } = req.body || {};
@@ -103,7 +103,7 @@ function validateVerifyAccessBody(req, res, next) {
   next();
 }
 
-/** POST /security/request-approval -> req.approvalRequest */
+/** POST /security/approval/request -> req.approvalRequest */
 function validateApprovalRequest(req, res, next) {
   const request = approvalRequest(req.body);
   if (!request) {
@@ -115,7 +115,7 @@ function validateApprovalRequest(req, res, next) {
   next();
 }
 
-/** POST /security/verify-approval -> req.approvalVerification = { action, payload } */
+/** POST /security/approval/verify -> req.approvalVerification = { action, payload } */
 function validateVerifyApprovalBody(req, res, next) {
   const { action, payload } = req.body || {};
   if (action !== "configure-integration") {
@@ -125,7 +125,7 @@ function validateVerifyApprovalBody(req, res, next) {
   next();
 }
 
-/* ---------- PUT /custom-config: three steps, in the original order ---------- */
+/* ---------- PUT /config/custom: three steps, in the original order ---------- */
 
 // Step 1: shape -> req.customConfigUpdates
 function validateCustomConfigBody(req, res, next) {

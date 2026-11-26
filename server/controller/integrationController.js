@@ -39,7 +39,7 @@ async function findConfiguredSuperUser() {
   }).select("name email role status");
 }
 
-// request-access and request-approval both issued a one-time code the same way.
+// access/request and approval/request both issued a one-time code the same way.
 async function createCodeGrant(req, superUser, extraFields) {
   const code = String(crypto.randomInt(10000000, 100000000));
   const now = Date.now();
@@ -83,7 +83,7 @@ async function getPublicSettings(req, res) {
 
 /* ---------- security (admin only) ---------- */
 
-// POST /security/request-access
+// POST /security/access/request
 async function requestAccess(req, res) {
   try {
     const suppliedEmail =
@@ -149,7 +149,7 @@ async function requestAccess(req, res) {
   }
 }
 
-// POST /security/verify-access (code format validated by middleware)
+// POST /security/access/verify (code format validated by middleware)
 async function verifyAccess(req, res) {
   try {
     const { challengeId, code } = req.verifyAccess;
@@ -242,7 +242,7 @@ async function verifyAccess(req, res) {
   }
 }
 
-// POST /security/revoke-access
+// POST /security/access/revoke
 async function revokeAccess(req, res) {
   try {
     const result = await IntegrationSecurityGrant.deleteMany({
@@ -266,7 +266,7 @@ async function revokeAccess(req, res) {
   }
 }
 
-// POST /security/request-approval (request shape validated by middleware)
+// POST /security/approval/request (request shape validated by middleware)
 async function requestApproval(req, res) {
   try {
     const request = req.approvalRequest;
@@ -327,7 +327,7 @@ async function requestApproval(req, res) {
   }
 }
 
-// POST /security/verify-approval (action validated by middleware)
+// POST /security/approval/verify (action validated by middleware)
 async function verifyApproval(req, res) {
   try {
     const { action, payload } = req.approvalVerification;
@@ -389,7 +389,7 @@ async function getSettings(req, res) {
   }
 }
 
-// PUT /custom-config (shape, key-change guard and values already validated by middleware)
+// PUT /config/custom (shape, key-change guard and values already validated by middleware)
 async function updateCustomConfig(req, res) {
   try {
     const updates = req.customConfigUpdates;
@@ -517,7 +517,7 @@ async function updateSetting(req, res) {
   }
 }
 
-// POST /test-recaptcha (requires verified integration-access session)
+// POST /test/recaptcha (requires verified integration-access session)
 async function testRecaptchaCredentials(req, res) {
   try {
     const { siteKey, secretKey, responseToken } = req.body || {};
@@ -641,7 +641,7 @@ async function testRecaptchaCredentials(req, res) {
   }
 }
 
-// POST /test-mailer (requires verified integration-access session)
+// POST /test/mailer (requires verified integration-access session)
 async function testMailerCredentials(req, res) {
   try {
     const { emailUser, emailPassword } = req.body || {};
@@ -741,7 +741,7 @@ async function testMailerCredentials(req, res) {
   }
 }
 
-// POST /test-google (requires verified integration-access session)
+// POST /test/google (requires verified integration-access session)
 async function testGoogleCredentials(req, res) {
   try {
     const { googleClientId, googleClientSecret, googleTokenKey } = req.body || {};

@@ -399,34 +399,34 @@ export function getIntegrationSettings() {
 }
 
 export function requestIntegrationAccessCode(email) {
-  return request("/integrations/security/request-access", {
+  return request("/integrations/security/access/request", {
     method: "POST",
     body: JSON.stringify({ email }),
   });
 }
 
 export function verifyIntegrationAccessCode(challengeId, code) {
-  return request("/integrations/security/verify-access", {
+  return request("/integrations/security/access/verify", {
     method: "POST",
     body: JSON.stringify({ challengeId, code }),
   });
 }
 
 export function revokeIntegrationAccess() {
-  return request("/integrations/security/revoke-access", {
+  return request("/integrations/security/access/revoke", {
     method: "POST",
   }).catch(() => {});
 }
 
 export function requestIntegrationChangeApproval(action, payload = {}) {
-  return request("/integrations/security/request-approval", {
+  return request("/integrations/security/approval/request", {
     method: "POST",
     body: JSON.stringify({ action, payload }),
   });
 }
 
 export function verifyIntegrationApproval(approvalId, pin, action, payload = {}) {
-  return request("/integrations/security/verify-approval", {
+  return request("/integrations/security/approval/verify", {
     method: "POST",
     body: JSON.stringify({ action, payload }),
     headers: {
@@ -456,7 +456,7 @@ export function updateCustomIntegrationConfig(customConfig, auth = {}) {
     headers["X-SU-Approval"] = auth.approvalId;
     headers["X-SU-Pin"] = auth.pin;
   }
-  return request("/integrations/custom-config", {
+  return request("/integrations/config/custom", {
     method: "PUT",
     body: JSON.stringify({ customConfig }),
     headers,
@@ -467,21 +467,21 @@ export function updateCustomIntegrationConfig(customConfig, auth = {}) {
 }
 
 export function testRecaptchaCredentials({ siteKey, secretKey, responseToken }) {
-  return request("/integrations/test-recaptcha", {
+  return request("/integrations/test/recaptcha", {
     method: "POST",
     body: JSON.stringify({ siteKey, secretKey, responseToken }),
   });
 }
 
 export function testMailerCredentials({ emailUser, emailPassword }) {
-  return request("/integrations/test-mailer", {
+  return request("/integrations/test/mailer", {
     method: "POST",
     body: JSON.stringify({ emailUser, emailPassword }),
   });
 }
 
 export function testGoogleCredentials({ googleClientId, googleClientSecret, googleTokenKey }) {
-  return request("/integrations/test-google", {
+  return request("/integrations/test/google", {
     method: "POST",
     body: JSON.stringify({ googleClientId, googleClientSecret, googleTokenKey }),
   });
