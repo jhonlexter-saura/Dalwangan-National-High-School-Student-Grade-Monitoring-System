@@ -9,7 +9,7 @@ const router = express.Router();
 router.use(requireAuthenticatedUser);
 
 router.get("/me", controller.getMyNotifications);
-router.patch("/read-all", controller.markAllRead);
+router.patch("/all/read", controller.markAllRead);
 router.patch("/:id/read", validateObjectId("id", "Invalid notification ID"), controller.markRead);
 
 module.exports = router;

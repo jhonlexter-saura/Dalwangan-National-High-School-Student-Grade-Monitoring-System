@@ -60,32 +60,32 @@ export function deleteClass(classId) {
 
 
 export function getSubjectAssignments() {
-  return request("/subject-assignments");
+  return request("/subjects/assignments");
 }
 
 export function getSubjectAssignmentsByClass(classId) {
-  return request(`/subject-assignments/class/${classId}`);
+  return request(`/subjects/assignments/class/${classId}`);
 }
 
 export function getSubjectAssignmentsByTeacher(userId) {
-  return request(`/subject-assignments/teacher/${userId}`);
+  return request(`/subjects/assignments/teacher/${userId}`);
 }
 
 export function createSubjectAssignment(data) {
-  return request("/subject-assignments", {
+  return request("/subjects/assignments", {
     method: "POST",
     body: JSON.stringify(data),
   });
 }
 export function deleteSubjectAssignment(assignmentId) {
-  return request(`/subject-assignments/${assignmentId}`, {
+  return request(`/subjects/assignments/${assignmentId}`, {
     method: "DELETE",
   });
 }
 
 
 export function updateSubjectAssignment(id, data) {
-  return request(`/subject-assignments/${id}`, {
+  return request(`/subjects/assignments/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
@@ -329,25 +329,25 @@ export function getAcademicPeriods(schoolYear) {
     ? `?schoolYear=${encodeURIComponent(schoolYear)}`
     : "";
 
-  return request(`/academic-periods${query}`);
+  return request(`/academic/periods${query}`);
 }
 
 export function createAcademicPeriod(data) {
-  return request("/academic-periods", {
+  return request("/academic/periods", {
     method: "POST",
     body: JSON.stringify(data),
   });
 }
 
 export function updateAcademicPeriod(id, data) {
-  return request(`/academic-periods/${id}`, {
+  return request(`/academic/periods/${id}`, {
     method: "PATCH",
     body: JSON.stringify(data),
   });
 }
 
 export function deleteAcademicPeriod(id) {
-  return request(`/academic-periods/${id}`, { method: "DELETE" });
+  return request(`/academic/periods/${id}`, { method: "DELETE" });
 }
 
 export function updateTeacherAccountStatus(id, status) {
@@ -569,7 +569,7 @@ export function markNotificationRead(notificationId) {
 }
 
 export function markAllNotificationsRead() {
-  return request("/notifications/read-all", { method: "PATCH" }).then((result) => {
+  return request("/notifications/all/read", { method: "PATCH" }).then((result) => {
     window.dispatchEvent(new Event("dnhs:notifications-updated"));
     return result;
   });

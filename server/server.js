@@ -52,10 +52,10 @@ apiV1.get("/data", publicEndpointLimiter, (req, res) => {
       students: "/api/v1/students",
       activities: "/api/v1/activities",
       scores: "/api/v1/scores",
-      academicPeriods: "/api/v1/academic-periods",
+      academicPeriods: "/api/v1/academic/periods",
       grades: "/api/v1/grades",
       notifications: "/api/v1/notifications",
-      subjectAssignments: "/api/v1/subject-assignments",
+      subjectAssignments: "/api/v1/subjects/assignments",
       users: "/api/v1/users",
       auditLogs: "/api/v1/audit-logs",
       googleIntegrations: "/api/v1/integrations/google",
@@ -74,10 +74,10 @@ apiV1.use("/classes", classRoutes);
 apiV1.use("/students", studentRoutes);
 apiV1.use("/activities", activityRoutes);
 apiV1.use("/scores", scoreRoutes);
-apiV1.use("/academic-periods", academicPeriodRoutes);
+apiV1.use("/academic/periods", academicPeriodRoutes);
 apiV1.use("/grades", gradeRoutes);
 apiV1.use("/notifications", notificationRoutes);
-apiV1.use("/subject-assignments", subjectAssignmentRoutes);
+apiV1.use("/subjects/assignments", subjectAssignmentRoutes);
 apiV1.use("/users", userRoutes);
 apiV1.use("/audit-logs", auditLogRoutes);
 
