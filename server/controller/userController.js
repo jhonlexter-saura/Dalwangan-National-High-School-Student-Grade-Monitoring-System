@@ -6,6 +6,7 @@ const User = require("../models/User");
 const Student = require("../models/Student");
 const Teacher = require("../models/Teacher");
 const { logAudit } = require("../services/auditLogger");
+const { notifyUserProfileUpdated } = require("../services/profileNotifications");
 const { buildFullProfile } = require("../utils/safeUser");
 const {
   EMPLOYMENT_FIELDS,
@@ -463,6 +464,22 @@ async function updateUser(req, res) {
       return res.status(404).json({ error: "User not found" });
     }
 
+    let linkedBefore = null;
+    if (user.role === "teacher") {
+      linkedBefore = await Teacher.findOne({ user: user._id }).lean();
+    } else if (user.role === "student") {
+      linkedBefore = await Student.findOne({ user: user._id }).lean();
+    }
+
+    const beforeSnapshot = user.toObject();
+    if (linkedBefore) {
+      for (const [key, value] of Object.entries(linkedBefore)) {
+        if (!beforeSnapshot[key] && value) {
+          beforeSnapshot[key] = value;
+        }
+      }
+    }
+
     if (Object.hasOwn(fields, "birthdate") && fields.birthdate) {
       const birthError = validateBirthdateForRole(fields.birthdate, user.role);
       if (birthError) {
@@ -522,6 +539,21 @@ async function updateUser(req, res) {
     await user.save();
     await syncLinkedProfile(user, { includeEmail: true, extraFields: fields });
     logAccountUpdated(req, user);
+
+    if (user.role === "student" || user.role === "teacher") {
+      const afterSnapshot = {
+        ...beforeSnapshot,
+        ...fields,
+        ...user.toObject(),
+      };
+      await notifyUserProfileUpdated({
+        recipientUserId: user._id,
+        role: user.role,
+        before: beforeSnapshot,
+        after: afterSnapshot,
+        actorUserId: req.authenticatedUser?._id,
+      });
+    }
 
     const profile = await buildFullProfile(user);
     return res.json(profile);

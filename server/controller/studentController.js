@@ -11,6 +11,7 @@ const {
   addStudentAtomically,
 } = require("../services/enrollmentService");
 const { validateStudentProfile } = require("../middleware/validators/studentValidation");
+const { notifyUserProfileUpdated } = require("../services/profileNotifications");
 const { composeName } = require("../utils/userProfile");
 
 /* ---------- helpers (used only by this controller) ---------- */
@@ -251,6 +252,20 @@ async function updateStudentProfile(req, res) {
       return res.status(409).json({ error: "Email is already registered" });
     }
 
+    const beforeSnapshot = student.toObject();
+    if (student.user) {
+      const linkedUser = await User.findById(student.user)
+        .select("firstName middleName lastName nameExtension birthdate sex contactNumber address street barangay city")
+        .lean();
+      if (linkedUser) {
+        for (const [key, value] of Object.entries(linkedUser)) {
+          if (!beforeSnapshot[key] && value) {
+            beforeSnapshot[key] = value;
+          }
+        }
+      }
+    }
+
     Object.assign(student, merged);
     await student.save();
 
@@ -288,6 +303,16 @@ async function updateStudentProfile(req, res) {
         after: { studentId, name, email, gradeLevel, section, schoolYear },
       },
     });
+
+    if (student.user) {
+      await notifyUserProfileUpdated({
+        recipientUserId: student.user,
+        role: "student",
+        before: beforeSnapshot,
+        after: merged,
+        actorUserId: req.authenticatedUser?._id,
+      });
+    }
 
     return res.json(student);
   } catch (error) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -24,22 +24,29 @@ export default function Notifications() {
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
 
-  const loadNotifications = useCallback(async () => {
-    try {
-      const result = await getMyNotifications();
-      setNotifications(result.notifications || []);
-    } catch (error) {
-      showToast(error.message || "Failed to load notifications.", "error");
-    } finally {
-      setLoading(false);
-    }
-  }, [showToast]);
-
   useEffect(() => {
+    let active = true;
+
+    const loadNotifications = () => {
+      getMyNotifications()
+        .then((result) => {
+          if (active) setNotifications(result.notifications || []);
+        })
+        .catch((error) => {
+          if (active) showToast(error.message || "Failed to load notifications.", "error");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
     loadNotifications();
     const refreshTimer = window.setInterval(loadNotifications, 30000);
-    return () => window.clearInterval(refreshTimer);
-  }, [loadNotifications]);
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+    };
+  }, [showToast]);
 
   const unreadCount = notifications.filter((item) => !item.readAt).length;
 
@@ -81,7 +88,7 @@ export default function Notifications() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
             <p className="mt-1 text-sm text-gray-500">
-              Updates about your grades and classes.
+              Updates about your grades, classes, and profile.
             </p>
           </div>
         </div>
@@ -105,7 +112,7 @@ export default function Notifications() {
           <div className="p-12 text-center">
             <Bell className="mx-auto h-10 w-10 text-gray-300" />
             <p className="mt-3 font-medium text-gray-700">You’re all caught up</p>
-            <p className="mt-1 text-sm text-gray-500">New grade, class, and subject assignment updates will appear here.</p>
+            <p className="mt-1 text-sm text-gray-500">New grade, class, subject assignment, and profile updates will appear here.</p>
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
