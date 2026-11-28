@@ -457,13 +457,15 @@ export default function AssignmentActivities({ admin = false }) {
             Each activity belongs to one class and subject.
           </p>
         </div>
-        <button
-          disabled={!assignment}
-          onClick={openCreateForm}
-          className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
-        >
-          Create Activity
-        </button>
+        {!admin && (
+          <button
+            disabled={!assignment}
+            onClick={openCreateForm}
+            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+          >
+            Create Activity
+          </button>
+        )}
       </header>
 
       {!assignments.length ? (
@@ -559,7 +561,8 @@ export default function AssignmentActivities({ admin = false }) {
                         {item.title}
                       </h2>
 
-                      {/* ••• Context menu trigger */}
+                      {/* ••• Context menu trigger (hidden for admin — read-only view) */}
+                      {!admin && (
                       <div
                         className="relative"
                         ref={isMenuOpen ? menuRef : undefined}
@@ -605,6 +608,7 @@ export default function AssignmentActivities({ admin = false }) {
                           </div>
                         )}
                       </div>
+                      )}
                     </div>
 
                     {/* Category + type as distinct styled pill badges */}
@@ -660,8 +664,8 @@ export default function AssignmentActivities({ admin = false }) {
         </>
       )}
 
-      {/* Create / Edit modal */}
-      {showForm && (
+      {/* Create / Edit modal (teachers only) */}
+      {showForm && !admin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <form
             onSubmit={submit}

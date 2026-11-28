@@ -137,6 +137,11 @@ async function createActivity(req, res) {
         .status(400)
         .json({ error: "Subject assignment does not belong to this class" });
     }
+    if (req.authenticatedUser.role !== "teacher") {
+      return res
+        .status(403)
+        .json({ error: "Only teachers can create activities" });
+    }
     if (!(await canManageAssignment(req.authenticatedUser, subjectAssignment))) {
       return res
         .status(403)
