@@ -12,6 +12,7 @@ const {
 const { sendPasswordResetEmail } = require("../utils/mailer");
 const { logAudit } = require("../services/auditLogger");
 const { logSuccessfulLogin, logFailedLogin } = require("../services/authAudit");
+const { buildFullProfile } = require("../utils/safeUser");
 
 const googleClient = new OAuth2Client();
 
@@ -29,16 +30,6 @@ const FORGOT_PASSWORD_MESSAGE =
 
 function hashToken(token) {
   return crypto.createHash("sha256").update(token).digest("hex");
-}
-
-function safeUser(user) {
-  const result = user.toObject();
-
-  delete result.password;
-  delete result.resetPasswordToken;
-  delete result.resetPasswordExpires;
-
-  return result;
 }
 
 // Duplicated in login and Google login.
@@ -101,7 +92,7 @@ async function login(req, res) {
     return res.json({
       success: true,
       message: "Login successful",
-      user: safeUser(user),
+      user: await buildFullProfile(user),
       token: createAccessToken(user._id),
     });
   } catch (error) {
@@ -162,7 +153,7 @@ async function googleLogin(req, res) {
     return res.json({
       success: true,
       message: "Google sign-in successful",
-      user: safeUser(user),
+      user: await buildFullProfile(user),
       token: createAccessToken(user._id),
     });
   } catch (error) {

@@ -7,6 +7,18 @@ import {
   updateUserProfile,
 } from "../../services/schoolDataService";
 import { useToast } from "../../context/ToastContext";
+import {
+  NAME_EXTENSIONS,
+  SEX_OPTIONS,
+  collapseSpaces,
+  composeAddress,
+  getTodayIso,
+  isValidMiddleName,
+  isValidMobile,
+  isValidName,
+  sanitizeMobileInput,
+  validateBirthdate,
+} from "../../utils/profileValidation";
 
 const roleAliases = {
   student: "student",
@@ -27,15 +39,32 @@ const STUDENT_ID_MAX_LENGTH = 12;
 
 const emptyProfile = {
   name: "",
+  firstName: "",
+  middleName: "",
+  lastName: "",
+  nameExtension: "",
   email: "",
+  birthdate: "",
+  sex: "",
+  contactNumber: "",
+  street: "",
+  barangay: "",
+  city: "",
   studentId: "",
+  lrn: "",
   gradeLevel: "",
   section: "",
+  adviser: "",
   schoolYear: "",
+  employeeId: "",
+  position: "",
+  department: "",
+  advisorySection: "",
+  dateHired: "",
 };
 
 const inputClassName =
-  "w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-50";
+  "w-full rounded-lg border border-gray-300 px-4 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-50";
 
 export default function AdminUserEdit() {
   const { role: roleParam, id } = useParams();
@@ -72,11 +101,28 @@ export default function AdminUserEdit() {
         if (active) {
           setFormData({
             name: profile.name || "",
+            firstName: profile.firstName || "",
+            middleName: profile.middleName || "",
+            lastName: profile.lastName || "",
+            nameExtension: profile.nameExtension || "",
             email: profile.email || "",
+            birthdate: profile.birthdate || "",
+            sex: profile.sex || "",
+            contactNumber: profile.contactNumber || "",
+            street: profile.street || (!profile.barangay && !profile.city ? profile.address || "" : ""),
+            barangay: profile.barangay || "",
+            city: profile.city || "",
             studentId: profile.studentId || "",
+            lrn: profile.lrn || (/^\d{12}$/.test(profile.studentId || "") ? profile.studentId : ""),
             gradeLevel: profile.gradeLevel ? String(profile.gradeLevel) : "",
             section: profile.section || "",
+            adviser: profile.adviser || "",
             schoolYear: profile.schoolYear || "",
+            employeeId: profile.employeeId || "",
+            position: profile.position || "",
+            department: profile.department || "",
+            advisorySection: profile.advisorySection || "",
+            dateHired: profile.dateHired || "",
           });
           setProfileLoaded(true);
         }
@@ -100,9 +146,16 @@ export default function AdminUserEdit() {
 
   const handleChange = (event) => {
     const { name, value } = event.target;
+    let nextValue = value;
+    if (name === "studentId" || name === "lrn") {
+      nextValue = value.replace(/\D/g, "").slice(0, STUDENT_ID_MAX_LENGTH);
+    } else if (name === "contactNumber") {
+      nextValue = sanitizeMobileInput(value);
+    }
+
     setFormData((current) => ({
       ...current,
-      [name]: name === "studentId" ? value.replace(/\D/g, "").slice(0, STUDENT_ID_MAX_LENGTH) : value,
+      [name]: nextValue,
     }));
   };
 
@@ -114,13 +167,51 @@ export default function AdminUserEdit() {
     event.preventDefault();
     setError("");
 
-    if (!formData.name.trim() || !formData.email.trim()) {
-      setError("Name and email are required.");
+    const hasSplitNames = Boolean(formData.firstName.trim() || formData.lastName.trim());
+    if (hasSplitNames) {
+      if (!isValidName(formData.firstName) || !isValidName(formData.lastName)) {
+        setError("First and last name must be 2–50 letters (spaces, hyphens, apostrophes, periods only).");
+        return;
+      }
+      if (!isValidMiddleName(formData.middleName)) {
+        setError("Middle name must be up to 50 letters (spaces, hyphens, apostrophes, periods only).");
+        return;
+      }
+    } else if (!formData.name.trim()) {
+      setError("Name is required.");
+      return;
+    }
+
+    if (!formData.email.trim()) {
+      setError("Email is required.");
+      return;
+    }
+
+    if (formData.birthdate) {
+      const birthMsg = validateBirthdate(formData.birthdate, role);
+      if (birthMsg) {
+        setError(birthMsg);
+        return;
+      }
+    }
+
+    if (formData.contactNumber && !isValidMobile(formData.contactNumber)) {
+      setError("Contact number must be 11 digits starting with 09.");
+      return;
+    }
+
+    const composedAddress = composeAddress(formData.street, formData.barangay, formData.city);
+    if (composedAddress.length > 200) {
+      setError("Combined address cannot exceed 200 characters.");
       return;
     }
 
     if (role === "student") {
       if (formData.studentId.trim().length !== STUDENT_ID_MAX_LENGTH) {
+        setError(`Student ID / LRN must be exactly ${STUDENT_ID_MAX_LENGTH} digits.`);
+        return;
+      }
+      if (formData.lrn.trim() && formData.lrn.trim().length !== STUDENT_ID_MAX_LENGTH) {
         setError(`LRN must be exactly ${STUDENT_ID_MAX_LENGTH} digits.`);
         return;
       }
@@ -130,7 +221,7 @@ export default function AdminUserEdit() {
         !formData.section.trim() ||
         !formData.schoolYear.trim()
       ) {
-        setError("Please complete all student profile fields.");
+        setError("Please complete all student enrollment fields.");
         return;
       }
 
@@ -141,9 +232,31 @@ export default function AdminUserEdit() {
       }
     }
 
-    const update = {
-      name: formData.name.trim(),
+    const composedFullName = hasSplitNames
+      ? [
+          collapseSpaces(formData.firstName),
+          collapseSpaces(formData.middleName),
+          collapseSpaces(formData.lastName),
+          formData.nameExtension,
+        ]
+          .filter(Boolean)
+          .join(" ")
+      : collapseSpaces(formData.name);
+
+    const commonPayload = {
+      name: composedFullName,
+      firstName: collapseSpaces(formData.firstName),
+      middleName: collapseSpaces(formData.middleName),
+      lastName: collapseSpaces(formData.lastName),
+      nameExtension: formData.nameExtension,
       email: formData.email.trim(),
+      birthdate: formData.birthdate,
+      sex: formData.sex,
+      contactNumber: formData.contactNumber.trim(),
+      street: collapseSpaces(formData.street),
+      barangay: collapseSpaces(formData.barangay),
+      city: collapseSpaces(formData.city),
+      address: composedAddress,
     };
 
     try {
@@ -151,14 +264,27 @@ export default function AdminUserEdit() {
 
       if (role === "student") {
         await updateStudentProfile(id, {
-          ...update,
+          ...commonPayload,
           studentId: formData.studentId.trim(),
+          lrn: formData.lrn.trim() || formData.studentId.trim(),
           gradeLevel: Number(formData.gradeLevel),
           section: formData.section.trim(),
+          adviser: collapseSpaces(formData.adviser),
           schoolYear: formData.schoolYear.trim(),
         });
       } else {
-        await updateUserProfile(id, update);
+        await updateUserProfile(id, {
+          ...commonPayload,
+          employeeId: collapseSpaces(formData.employeeId),
+          position: collapseSpaces(formData.position),
+          department: collapseSpaces(formData.department),
+          ...(role === "teacher"
+            ? {
+                advisorySection: collapseSpaces(formData.advisorySection),
+                dateHired: formData.dateHired,
+              }
+            : {}),
+        });
       }
 
       showToast(`${roleLabels[role]} profile updated successfully.`, "success");
@@ -201,6 +327,8 @@ export default function AdminUserEdit() {
     );
   }
 
+  const todayIso = getTodayIso();
+
   return (
     <div className="space-y-6">
       <div>
@@ -208,11 +336,11 @@ export default function AdminUserEdit() {
           Edit {roleLabels[role] || "Account"} Profile
         </h1>
         <p className="mt-1 text-sm text-gray-500">
-          Update profile information. Password, account status, and role are managed separately.
+          Update identity, contact, and school/employment details. Password and account status are managed separately.
         </p>
       </div>
 
-      <div className="max-w-2xl rounded-xl border bg-white p-6 shadow-sm">
+      <div className="max-w-3xl rounded-xl border bg-white p-6 shadow-sm">
         {error && (
           <div
             role="alert"
@@ -222,58 +350,197 @@ export default function AdminUserEdit() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <Field label={`${roleLabels[role] || "Account"} Name`}>
-            <input
-              className={inputClassName}
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              minLength={2}
-              maxLength={100}
-              required
-              disabled={saving}
-              autoComplete="name"
-            />
-          </Field>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Name & Personal */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="First Name">
+              <input
+                className={inputClassName}
+                type="text"
+                name="firstName"
+                value={formData.firstName}
+                onChange={handleChange}
+                maxLength={50}
+                disabled={saving}
+                placeholder="First name"
+              />
+            </Field>
 
-          <Field label="Email">
-            <input
-              className={inputClassName}
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              minLength={5}
-              maxLength={100}
-              required
-              disabled={saving}
-              autoComplete="email"
-            />
-          </Field>
+            <Field label="Middle Name">
+              <input
+                className={inputClassName}
+                type="text"
+                name="middleName"
+                value={formData.middleName}
+                onChange={handleChange}
+                maxLength={50}
+                disabled={saving}
+                placeholder="Optional"
+              />
+            </Field>
+
+            <Field label="Last Name">
+              <input
+                className={inputClassName}
+                type="text"
+                name="lastName"
+                value={formData.lastName}
+                onChange={handleChange}
+                maxLength={50}
+                disabled={saving}
+                placeholder="Last name"
+              />
+            </Field>
+
+            <Field label="Name Extension">
+              <select
+                className={`${inputClassName} bg-white`}
+                name="nameExtension"
+                value={formData.nameExtension}
+                onChange={handleChange}
+                disabled={saving}
+              >
+                {NAME_EXTENSIONS.map((ext) => (
+                  <option key={ext || "none"} value={ext}>
+                    {ext || "None"}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <Field label="Birth Date">
+              <input
+                className={inputClassName}
+                type="date"
+                name="birthdate"
+                max={todayIso}
+                value={formData.birthdate}
+                onChange={handleChange}
+                disabled={saving}
+              />
+            </Field>
+
+            <Field label="Sex">
+              <select
+                className={`${inputClassName} bg-white`}
+                name="sex"
+                value={formData.sex}
+                onChange={handleChange}
+                disabled={saving}
+              >
+                {SEX_OPTIONS.map((opt) => (
+                  <option key={opt || "unspecified"} value={opt}>
+                    {opt || "Not specified"}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Email *">
+              <input
+                className={inputClassName}
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                minLength={5}
+                maxLength={100}
+                required
+                disabled={saving}
+                autoComplete="email"
+              />
+            </Field>
+
+            <Field label="Contact Number (09XXXXXXXXX)">
+              <input
+                className={inputClassName}
+                type="tel"
+                inputMode="numeric"
+                name="contactNumber"
+                value={formData.contactNumber}
+                onChange={handleChange}
+                maxLength={11}
+                placeholder="09123456789"
+                disabled={saving}
+              />
+            </Field>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Purok / Street">
+              <input
+                className={inputClassName}
+                type="text"
+                name="street"
+                value={formData.street}
+                onChange={handleChange}
+                maxLength={80}
+                disabled={saving}
+              />
+            </Field>
+            <Field label="Barangay">
+              <input
+                className={inputClassName}
+                type="text"
+                name="barangay"
+                value={formData.barangay}
+                onChange={handleChange}
+                maxLength={80}
+                disabled={saving}
+              />
+            </Field>
+            <Field label="City / Municipality">
+              <input
+                className={inputClassName}
+                type="text"
+                name="city"
+                value={formData.city}
+                onChange={handleChange}
+                maxLength={80}
+                disabled={saving}
+              />
+            </Field>
+          </div>
 
           {role === "student" && (
-            <>
-              <Field label="LRN (12 digits)">
-                <input
-                  className={inputClassName}
-                  type="text"
-                  name="studentId"
-                  value={formData.studentId}
-                  onChange={handleChange}
-                  minLength={STUDENT_ID_MAX_LENGTH}
-                  maxLength={STUDENT_ID_MAX_LENGTH}
-                  pattern="[0-9]{12}"
-                  title="12-digit Learner Reference Number"
-                  inputMode="numeric"
-                  required
-                  disabled={saving}
-                />
-              </Field>
+            <div className="space-y-4 border-t pt-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+                School Information
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Student ID (12 digits) *">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="studentId"
+                    value={formData.studentId}
+                    onChange={handleChange}
+                    minLength={STUDENT_ID_MAX_LENGTH}
+                    maxLength={STUDENT_ID_MAX_LENGTH}
+                    pattern="[0-9]{12}"
+                    inputMode="numeric"
+                    required
+                    disabled={saving}
+                  />
+                </Field>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Field label="Grade Level">
+                <Field label="LRN (12 digits)">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="lrn"
+                    value={formData.lrn}
+                    onChange={handleChange}
+                    maxLength={STUDENT_ID_MAX_LENGTH}
+                    inputMode="numeric"
+                    placeholder="12-digit LRN"
+                    disabled={saving}
+                  />
+                </Field>
+
+                <Field label="Grade Level *">
                   <select
                     className={`${inputClassName} bg-white`}
                     name="gradeLevel"
@@ -291,7 +558,7 @@ export default function AdminUserEdit() {
                   </select>
                 </Field>
 
-                <Field label="Section">
+                <Field label="Section *">
                   <input
                     className={inputClassName}
                     type="text"
@@ -304,24 +571,112 @@ export default function AdminUserEdit() {
                     disabled={saving}
                   />
                 </Field>
-              </div>
 
-              <Field label="School Year">
-                <input
-                  className={inputClassName}
-                  type="text"
-                  name="schoolYear"
-                  value={formData.schoolYear}
-                  onChange={handleChange}
-                  minLength={9}
-                  maxLength={9}
-                  pattern="[0-9]{4}-[0-9]{4}"
-                  required
-                  disabled={saving}
-                  placeholder="2026-2027"
-                />
-              </Field>
-            </>
+                <Field label="Adviser">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="adviser"
+                    value={formData.adviser}
+                    onChange={handleChange}
+                    maxLength={100}
+                    disabled={saving}
+                  />
+                </Field>
+
+                <Field label="School Year *">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="schoolYear"
+                    value={formData.schoolYear}
+                    onChange={handleChange}
+                    minLength={9}
+                    maxLength={9}
+                    pattern="[0-9]{4}-[0-9]{4}"
+                    required
+                    disabled={saving}
+                    placeholder="2026-2027"
+                  />
+                </Field>
+              </div>
+            </div>
+          )}
+
+          {(role === "teacher" || role === "admin") && (
+            <div className="space-y-4 border-t pt-5">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">
+                {role === "teacher" ? "Employment Information" : "Administrative Details"}
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Employee ID">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="employeeId"
+                    value={formData.employeeId}
+                    onChange={handleChange}
+                    maxLength={50}
+                    disabled={saving}
+                  />
+                </Field>
+
+                <Field label="Position / Designation">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="position"
+                    value={formData.position}
+                    onChange={handleChange}
+                    maxLength={100}
+                    placeholder={role === "teacher" ? "e.g. Teacher III" : "e.g. School Registrar"}
+                    disabled={saving}
+                  />
+                </Field>
+
+                <Field label="Department">
+                  <input
+                    className={inputClassName}
+                    type="text"
+                    name="department"
+                    value={formData.department}
+                    onChange={handleChange}
+                    maxLength={100}
+                    placeholder={role === "teacher" ? "e.g. Mathematics Department" : "Administration"}
+                    disabled={saving}
+                  />
+                </Field>
+
+                {role === "teacher" && (
+                  <>
+                    <Field label="Advisory Section">
+                      <input
+                        className={inputClassName}
+                        type="text"
+                        name="advisorySection"
+                        value={formData.advisorySection}
+                        onChange={handleChange}
+                        maxLength={100}
+                        placeholder="e.g. Grade 10 - Emerald"
+                        disabled={saving}
+                      />
+                    </Field>
+
+                    <Field label="Date Hired">
+                      <input
+                        className={inputClassName}
+                        type="date"
+                        name="dateHired"
+                        max={todayIso}
+                        value={formData.dateHired}
+                        onChange={handleChange}
+                        disabled={saving}
+                      />
+                    </Field>
+                  </>
+                )}
+              </div>
+            </div>
           )}
 
           <div className="flex justify-end gap-3 border-t pt-5">

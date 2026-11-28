@@ -20,6 +20,7 @@ async function request(endpoint, options = {}) {
   if (!response.ok) {
     const error = new Error(data.error || "Something went wrong");
     error.status = response.status;
+    error.fieldErrors = data.fieldErrors;
     error.retryAfterSeconds = Number(data.retryAfterSeconds || response.headers.get("Retry-After")) || undefined;
     throw error;
   }
@@ -366,20 +367,33 @@ export function updateStudentAccountStatus(id, status) {
 
 
 export async function getMyProfile() {
-  return request("/users/me", {
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("dnhs_token") || ""}`,
-    },
-  });
+  return request("/users/me");
 }
 
 export async function updateMyProfile(profileData) {
   return request("/users/me", {
     method: "PATCH",
-    headers: {
-      Authorization: `Bearer ${localStorage.getItem("dnhs_token") || ""}`,
-    },
     body: JSON.stringify(profileData),
+  });
+}
+
+export async function changeMyPassword(passwordData) {
+  return request("/users/me/password", {
+    method: "PATCH",
+    body: JSON.stringify(passwordData),
+  });
+}
+
+export async function uploadMyPhoto(photoData) {
+  return request("/users/me/photo", {
+    method: "POST",
+    body: JSON.stringify({ photoData }),
+  });
+}
+
+export async function deleteMyPhoto() {
+  return request("/users/me/photo", {
+    method: "DELETE",
   });
 }
 

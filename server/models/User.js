@@ -76,6 +76,54 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    sex: {
+      type: String,
+      enum: ["", "Male", "Female"],
+      default: "",
+    },
+
+    street: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    barangay: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    city: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    photoUrl: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    employeeId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    position: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    department: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     resetPasswordToken: {
       type: String,
       select: false,

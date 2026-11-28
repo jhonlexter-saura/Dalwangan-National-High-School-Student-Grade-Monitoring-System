@@ -65,6 +65,71 @@ const teacherSchema = new mongoose.Schema(
       trim: true,
     },
 
+    street: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    barangay: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    city: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    sex: {
+      type: String,
+      enum: ["", "Male", "Female"],
+      default: "",
+    },
+
+    photoUrl: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    employeeId: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    position: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    department: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    subjectsTaught: {
+      type: [String],
+      default: [],
+    },
+
+    advisorySection: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
+    dateHired: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     status: {
       type: String,
       enum: ["active", "inactive"],

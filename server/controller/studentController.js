@@ -11,6 +11,7 @@ const {
   addStudentAtomically,
 } = require("../services/enrollmentService");
 const { validateStudentProfile } = require("../middleware/validators/studentValidation");
+const { composeName } = require("../utils/userProfile");
 
 /* ---------- helpers (used only by this controller) ---------- */
 
@@ -99,9 +100,21 @@ async function getStudents(req, res) {
 
 async function getStudent(req, res) {
   try {
-    const student = await Student.findById(req.params.id);
+    const student = await Student.findById(req.params.id).lean();
     if (!student) {
       return res.status(404).json({ error: "Student not found" });
+    }
+    if (student.user) {
+      const linkedUser = await User.findById(student.user)
+        .select("firstName middleName lastName nameExtension birthdate sex contactNumber address street barangay city photoUrl")
+        .lean();
+      if (linkedUser) {
+        for (const key of ["firstName", "middleName", "lastName", "nameExtension", "birthdate", "sex", "contactNumber", "address", "street", "barangay", "city", "photoUrl"]) {
+          if (!student[key] && linkedUser[key]) {
+            student[key] = linkedUser[key];
+          }
+        }
+      }
     }
     res.json(student);
   } catch (error) {
@@ -171,14 +184,46 @@ async function updateStudentProfile(req, res) {
       schoolYear: student.schoolYear,
     };
 
+    const mergedName =
+      updates.firstName !== undefined ||
+      updates.middleName !== undefined ||
+      updates.lastName !== undefined ||
+      updates.nameExtension !== undefined
+        ? composeName(
+            {
+              firstName: updates.firstName ?? student.firstName,
+              middleName: updates.middleName ?? student.middleName,
+              lastName: updates.lastName ?? student.lastName,
+              nameExtension: updates.nameExtension ?? student.nameExtension,
+            },
+            updates.name ?? student.name
+          )
+        : updates.name ?? student.name;
+
     // Fields that were not sent keep their stored values.
     const merged = {
       studentId: updates.studentId ?? student.studentId,
-      name: updates.name ?? student.name,
+      lrn: updates.lrn ?? student.lrn,
+      name: mergedName,
+      firstName: updates.firstName ?? student.firstName,
+      middleName: updates.middleName ?? student.middleName,
+      lastName: updates.lastName ?? student.lastName,
+      nameExtension: updates.nameExtension ?? student.nameExtension,
       email: updates.email ?? student.email,
       section: updates.section ?? student.section,
+      adviser: updates.adviser ?? student.adviser,
       schoolYear: updates.schoolYear ?? student.schoolYear,
       gradeLevel: updates.gradeLevel ?? student.gradeLevel,
+      birthdate: updates.birthdate ?? student.birthdate,
+      sex: updates.sex ?? student.sex,
+      contactNumber: updates.contactNumber ?? student.contactNumber,
+      address: updates.address ?? student.address,
+      street: updates.street ?? student.street,
+      barangay: updates.barangay ?? student.barangay,
+      city: updates.city ?? student.city,
+      guardianName: updates.guardianName ?? student.guardianName,
+      guardianRelationship: updates.guardianRelationship ?? student.guardianRelationship,
+      guardianContact: updates.guardianContact ?? student.guardianContact,
     };
 
     const validationMessage = validateStudentProfile(merged);
@@ -206,16 +251,30 @@ async function updateStudentProfile(req, res) {
       return res.status(409).json({ error: "Email is already registered" });
     }
 
-    student.studentId = studentId;
-    student.name = name;
-    student.email = email;
-    student.gradeLevel = gradeLevel;
-    student.section = section;
-    student.schoolYear = schoolYear;
+    Object.assign(student, merged);
     await student.save();
 
     if (student.user) {
-      await User.updateOne({ _id: student.user, role: "student" }, { $set: { name, email } });
+      await User.updateOne(
+        { _id: student.user, role: "student" },
+        {
+          $set: {
+            name,
+            firstName: merged.firstName || "",
+            middleName: merged.middleName || "",
+            lastName: merged.lastName || "",
+            nameExtension: merged.nameExtension || "",
+            email,
+            birthdate: merged.birthdate || "",
+            sex: merged.sex || "",
+            contactNumber: merged.contactNumber || "",
+            address: merged.address || "",
+            street: merged.street || "",
+            barangay: merged.barangay || "",
+            city: merged.city || "",
+          },
+        }
+      );
     }
 
     logAudit({

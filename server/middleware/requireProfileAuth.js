@@ -24,7 +24,7 @@ async function requireProfileAuth(req, res, next) {
 
   try {
     const user = await User.findById(userId).select(
-      "name firstName middleName lastName nameExtension email role status contactNumber address birthdate"
+      "name firstName middleName lastName nameExtension email role status contactNumber address street barangay city birthdate sex photoUrl employeeId position department"
     );
 
     if (!user || user.status !== "active") {

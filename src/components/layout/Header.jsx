@@ -14,6 +14,11 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import { getMyNotifications, getAcademicPeriods } from "../../services/schoolDataService";
+import {
+  formatFullName,
+  formatHeaderSubtitle,
+  getAvatarUrl,
+} from "../../utils/profileValidation";
 
 /*
  * Palette pulled from the DNHS logo
@@ -32,6 +37,7 @@ function Header({ onMenuClick }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [activePeriod, setActivePeriod] = useState(null);
+  const [failedPhotoUrl, setFailedPhotoUrl] = useState("");
   const profileRef = useRef(null);
 
   const roleName = {
@@ -40,7 +46,12 @@ function Header({ onMenuClick }) {
     admin: "Administrator",
   };
 
-  const displayName = user?.name || user?.username || "User";
+  const displayName = formatFullName(user);
+  const subtitle = formatHeaderSubtitle(user);
+  const avatarSrc =
+    user?.photoUrl && failedPhotoUrl !== user.photoUrl
+      ? getAvatarUrl(user.photoUrl)
+      : "";
 
   // Philippine school year starts in June
   const now = new Date();
@@ -190,20 +201,36 @@ function Header({ onMenuClick }) {
         <div className="relative" ref={profileRef}>
           <button
             onClick={() => setProfileOpen((prev) => !prev)}
-            className="flex items-center gap-2 rounded-full p-1 pr-3 transition hover:bg-slate-50"
+            className="flex items-center gap-2.5 rounded-full p-1 pr-3 transition hover:bg-slate-50"
             aria-haspopup="menu"
             aria-expanded={profileOpen}
+            title={displayName}
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#000062] text-sm font-bold text-[#EABE3E] ring-2 ring-[#EABE3E]/60">
-              {displayName.charAt(0).toUpperCase()}
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#000062] text-sm font-bold text-[#EABE3E] ring-2 ring-[#EABE3E]/60">
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt={displayName}
+                  onError={() => setFailedPhotoUrl(user?.photoUrl || "")}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                displayName.charAt(0).toUpperCase()
+              )}
             </span>
 
             <span className="hidden text-left leading-tight sm:block">
-              <span className="block max-w-[150px] truncate text-sm font-medium text-[#000062]">
+              <span
+                title={displayName}
+                className="block max-w-[180px] truncate text-sm font-medium text-[#000062] md:max-w-[260px]"
+              >
                 {displayName}
               </span>
-              <span className="block text-xs text-gray-500">
-                {roleName[user?.role] || "User"}
+              <span
+                title={subtitle}
+                className="block max-w-[180px] truncate text-xs text-gray-500 md:max-w-[260px]"
+              >
+                {subtitle}
               </span>
             </span>
 
@@ -216,15 +243,15 @@ function Header({ onMenuClick }) {
           </button>
 
           {profileOpen && (
-            <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
+            <div className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg">
               {/* Name / role */}
               <div className="border-b border-gray-100 bg-[#000062] px-4 py-3">
-                <p className="truncate text-sm font-medium text-white">
+                <p title={displayName} className="break-words text-sm font-medium text-white">
                   {displayName}
                 </p>
 
-                <p className="truncate text-xs text-white/60">
-                  {roleName[user?.role] || "User"}
+                <p className="mt-0.5 text-xs text-white/75">
+                  {subtitle}
                 </p>
 
                 <div className="mt-2 h-0.5 w-8 rounded-full bg-[#EABE3E]" />

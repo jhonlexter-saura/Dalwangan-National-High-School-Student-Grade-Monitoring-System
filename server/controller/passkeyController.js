@@ -17,7 +17,7 @@ const {
 } = require("../middleware/authRateLimit");
 const { logAudit } = require("../services/auditLogger");
 const { webAuthnConfig } = require("../services/webauthnConfig");
-const { safeUser } = require("../utils/safeUser");
+const { buildFullProfile } = require("../utils/safeUser");
 
 const CHALLENGE_TTL_MS = 90 * 1000;
 
@@ -372,7 +372,7 @@ async function loginVerify(req, res) {
     return res.json({
       success: true,
       message: "Passkey sign-in successful.",
-      user: safeUser(user),
+      user: await buildFullProfile(user),
       token: createAccessToken(user._id),
     });
   } catch (error) {
