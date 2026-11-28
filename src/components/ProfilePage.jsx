@@ -18,7 +18,6 @@ import {
   Trash2,
   Eye,
   EyeOff,
-  CheckCircle2,
   AlertCircle,
   Hash,
   BookOpen,
@@ -149,6 +148,30 @@ function SectionCard({ icon: Icon, title, subtitle, children }) {
   );
 }
 
+function scrollToFirstError(container, errors) {
+  if (!container || !errors) return;
+  const errorKeys = new Set(Object.keys(errors).filter((k) => Boolean(errors[k])));
+  if (errorKeys.size === 0) return;
+
+  if (errorKeys.has("address")) {
+    errorKeys.add("city");
+  }
+
+  window.requestAnimationFrame(() => {
+    const controls = container.querySelectorAll("input, select, textarea");
+    for (const control of controls) {
+      const key = control.name || control.id;
+      if (key && errorKeys.has(key)) {
+        control.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (!control.disabled) {
+          control.focus({ preventScroll: true });
+        }
+        return;
+      }
+    }
+  });
+}
+
 export default function ProfilePage({ role: propRole, children }) {
   const { user, updateUser } = useAuth();
   const { showToast } = useToast();
@@ -157,11 +180,11 @@ export default function ProfilePage({ role: propRole, children }) {
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState(() => mapProfileToForm(user || {}));
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [bannerError, setBannerError] = useState("");
-  const [bannerSuccess, setBannerSuccess] = useState("");
+  const formRef = useRef(null);
 
   // Photo state
   const fileInputRef = useRef(null);
@@ -170,6 +193,8 @@ export default function ProfilePage({ role: propRole, children }) {
   const [imgFailed, setImgFailed] = useState(false);
 
   // Change password state
+  const pwFormRef = useRef(null);
+  const pwAlertRef = useRef(null);
   const [pwForm, setPwForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -177,7 +202,6 @@ export default function ProfilePage({ role: propRole, children }) {
   });
   const [pwErrors, setPwErrors] = useState({});
   const [pwGeneralError, setPwGeneralError] = useState("");
-  const [pwSuccess, setPwSuccess] = useState("");
   const [pwSaving, setPwSaving] = useState(false);
   const [showPw, setShowPw] = useState({
     current: false,
@@ -193,12 +217,15 @@ export default function ProfilePage({ role: propRole, children }) {
         if (cancelled) return;
         setProfile(data);
         setForm(mapProfileToForm(data));
+        setLoadError("");
         setImgFailed(false);
         updateUser?.(data);
       })
       .catch((err) => {
         if (!cancelled) {
-          setBannerError(err.message || "Unable to load your profile.");
+          const msg = err.message || "Unable to load your profile.";
+          setLoadError(msg);
+          showToast(msg, "error");
         }
       })
       .finally(() => {
@@ -208,7 +235,7 @@ export default function ProfilePage({ role: propRole, children }) {
     return () => {
       cancelled = true;
     };
-  }, [updateUser]);
+  }, [updateUser, showToast]);
 
   const handleFieldChange = (event) => {
     const { name, value } = event.target;
@@ -229,14 +256,10 @@ export default function ProfilePage({ role: propRole, children }) {
       }
       return next;
     });
-    setBannerError("");
-    setBannerSuccess("");
   };
 
   const handleStartEdit = () => {
     setFieldErrors({});
-    setBannerError("");
-    setBannerSuccess("");
     setIsEditing(true);
   };
 
@@ -245,19 +268,17 @@ export default function ProfilePage({ role: propRole, children }) {
       setForm(mapProfileToForm(profile));
     }
     setFieldErrors({});
-    setBannerError("");
     setIsEditing(false);
   };
 
   const handleSaveProfile = async (event) => {
     event.preventDefault();
-    setBannerError("");
-    setBannerSuccess("");
 
     const validation = validateProfileForm(form, role);
     if (!validation.valid) {
       setFieldErrors(validation.errors);
-      setBannerError("Please fix the highlighted fields before saving.");
+      showToast("Please fix the highlighted fields before saving.", "warning");
+      scrollToFirstError(formRef.current, validation.errors);
       return;
     }
 
@@ -295,13 +316,12 @@ export default function ProfilePage({ role: propRole, children }) {
       setFieldErrors({});
       setIsEditing(false);
       updateUser?.(updated);
-      setBannerSuccess("Your profile has been updated successfully.");
       showToast("Profile updated successfully.", "success");
     } catch (err) {
       if (err.fieldErrors && typeof err.fieldErrors === "object") {
         setFieldErrors(err.fieldErrors);
+        scrollToFirstError(formRef.current, err.fieldErrors);
       }
-      setBannerError(err.message || "Unable to save your profile.");
       showToast(err.message || "Unable to save your profile.", "error");
     } finally {
       setSaving(false);
@@ -317,6 +337,7 @@ export default function ProfilePage({ role: propRole, children }) {
     const validationMsg = validatePhotoFile(file);
     if (validationMsg) {
       setPhotoError(validationMsg);
+      showToast(validationMsg, "warning");
       return;
     }
 
@@ -335,7 +356,9 @@ export default function ProfilePage({ role: propRole, children }) {
       updateUser?.(updated);
       showToast("Profile photo updated.", "success");
     } catch (err) {
-      setPhotoError(err.message || "Failed to upload profile photo.");
+      const msg = err.message || "Failed to upload profile photo.";
+      setPhotoError(msg);
+      showToast(msg, "error");
     } finally {
       setPhotoUploading(false);
     }
@@ -350,7 +373,9 @@ export default function ProfilePage({ role: propRole, children }) {
       updateUser?.(updated);
       showToast("Profile photo removed.", "success");
     } catch (err) {
-      setPhotoError(err.message || "Failed to remove profile photo.");
+      const msg = err.message || "Failed to remove profile photo.";
+      setPhotoError(msg);
+      showToast(msg, "error");
     } finally {
       setPhotoUploading(false);
     }
@@ -359,11 +384,12 @@ export default function ProfilePage({ role: propRole, children }) {
   const handlePasswordChange = async (event) => {
     event.preventDefault();
     setPwGeneralError("");
-    setPwSuccess("");
 
     const check = validatePasswordForm(pwForm);
     if (!check.valid) {
       setPwErrors(check.errors);
+      showToast("Please check the highlighted password fields.", "warning");
+      scrollToFirstError(pwFormRef.current, check.errors);
       return;
     }
 
@@ -372,13 +398,19 @@ export default function ProfilePage({ role: propRole, children }) {
       setPwErrors({});
       await changeMyPassword(pwForm);
       setPwForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setPwSuccess("Password updated successfully.");
       showToast("Your password has been changed.", "success");
     } catch (err) {
+      const msg = err.message || "Unable to update password.";
       if (err.fieldErrors && typeof err.fieldErrors === "object") {
         setPwErrors(err.fieldErrors);
+        scrollToFirstError(pwFormRef.current, err.fieldErrors);
+      } else {
+        window.requestAnimationFrame(() => {
+          pwAlertRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
       }
-      setPwGeneralError(err.message || "Unable to update password.");
+      setPwGeneralError(msg);
+      showToast(msg, "error");
     } finally {
       setPwSaving(false);
     }
@@ -530,29 +562,19 @@ export default function ProfilePage({ role: propRole, children }) {
         </div>
       </section>
 
-      {/* Feedback Banners */}
-      {bannerSuccess && (
-        <div
-          role="status"
-          className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
-        >
-          <CheckCircle2 size={18} className="shrink-0 text-emerald-600" />
-          <span>{bannerSuccess}</span>
-        </div>
-      )}
-
-      {bannerError && (
+      {/* Load Failure Alert */}
+      {loadError && (
         <div
           role="alert"
           className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
         >
           <AlertCircle size={18} className="shrink-0 text-red-600" />
-          <span>{bannerError}</span>
+          <span>{loadError}</span>
         </div>
       )}
 
       {/* ==================== PROFILE FORM ==================== */}
-      <form id="shared-profile-form" onSubmit={handleSaveProfile} className="space-y-6">
+      <form ref={formRef} id="shared-profile-form" onSubmit={handleSaveProfile} className="space-y-6">
         {/* 1. Personal Information */}
         <SectionCard
           icon={UserRound}
@@ -1010,19 +1032,10 @@ export default function ProfilePage({ role: propRole, children }) {
         title="Change Password"
         subtitle="Minimum 8 characters, must differ from your current password."
       >
-        <form onSubmit={handlePasswordChange} className="space-y-4">
-          {pwSuccess && (
-            <div
-              role="status"
-              className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800"
-            >
-              <CheckCircle2 size={16} className="shrink-0 text-emerald-600" />
-              <span>{pwSuccess}</span>
-            </div>
-          )}
-
+        <form ref={pwFormRef} onSubmit={handlePasswordChange} className="space-y-4">
           {pwGeneralError && (
             <div
+              ref={pwAlertRef}
               role="alert"
               className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
             >
@@ -1044,7 +1057,6 @@ export default function ProfilePage({ role: propRole, children }) {
                     setPwForm((p) => ({ ...p, currentPassword: e.target.value }));
                     setPwErrors((p) => ({ ...p, currentPassword: "" }));
                     setPwGeneralError("");
-                    setPwSuccess("");
                   }}
                   className={`${pwErrors.currentPassword ? INPUT_ERROR : INPUT_EDITABLE} pr-10`}
                 />
@@ -1074,7 +1086,6 @@ export default function ProfilePage({ role: propRole, children }) {
                     setPwForm((p) => ({ ...p, newPassword: e.target.value }));
                     setPwErrors((p) => ({ ...p, newPassword: "" }));
                     setPwGeneralError("");
-                    setPwSuccess("");
                   }}
                   className={`${pwErrors.newPassword ? INPUT_ERROR : INPUT_EDITABLE} pr-10`}
                 />
@@ -1104,7 +1115,6 @@ export default function ProfilePage({ role: propRole, children }) {
                     setPwForm((p) => ({ ...p, confirmPassword: e.target.value }));
                     setPwErrors((p) => ({ ...p, confirmPassword: "" }));
                     setPwGeneralError("");
-                    setPwSuccess("");
                   }}
                   className={`${pwErrors.confirmPassword ? INPUT_ERROR : INPUT_EDITABLE} pr-10`}
                 />
