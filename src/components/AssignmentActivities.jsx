@@ -8,6 +8,7 @@ import {
   Trash2,
   ArrowRight,
   ClipboardList,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -39,6 +40,25 @@ const CATEGORY_COLORS = {
   performance_task: "bg-amber-100 text-amber-800 border border-amber-200/60",
   assessment: "bg-purple-100 text-purple-800 border border-purple-200/60",
 };
+
+// Grading-weight display: label + bar color (matches the category chip colors)
+const WEIGHT_META = [
+  { test: /written/i, label: "Written", bar: "bg-blue-300" },
+  { test: /performance/i, label: "Performance", bar: "bg-amber-300" },
+  { test: /assess/i, label: "Assessment", bar: "bg-purple-300" },
+];
+
+const DEFAULT_WEIGHTS = [
+  { name: "Written Work", percentage: 30 },
+  { name: "Performance Task", percentage: 50 },
+  { name: "Assessment", percentage: 20 },
+];
+
+// Shared styles for the filter toolbar
+const SELECT_CLASS =
+  "h-10 w-full appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-800 shadow-sm transition hover:border-slate-300 focus:border-[#000062] focus:outline-none focus:ring-2 focus:ring-[#000062]/15";
+const FILTER_LABEL_CLASS =
+  "mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500";
 
 /** Format ISO or YYYY-MM-DD date string into human-readable: Nov 19, 2026 */
 function formatDate(raw) {
@@ -113,22 +133,22 @@ export default function AssignmentActivities({ admin = false }) {
   );
   const cls = assignment?.class || {};
 
-  // Grading weights formatting
-  const gradingWeightsText = useMemo(() => {
+  // Grading weights as structured data (drives the segmented bar + legend)
+  const gradingWeights = useMemo(() => {
     const components =
       assignment?.gradingSystem?.components || cls?.gradingSystem?.components;
-    if (Array.isArray(components) && components.length > 0) {
-      return components
-        .map((c) => {
-          let label = c.name;
-          if (/written/i.test(c.name)) label = "Written";
-          else if (/performance/i.test(c.name)) label = "Performance";
-          else if (/assess/i.test(c.name)) label = "Assessment";
-          return `${label} ${c.percentage}%`;
-        })
-        .join(" · ");
-    }
-    return "Written 30% · Performance 50% · Assessment 20%";
+    const list =
+      Array.isArray(components) && components.length
+        ? components
+        : DEFAULT_WEIGHTS;
+    return list.map((c) => {
+      const meta = WEIGHT_META.find((m) => m.test.test(c.name));
+      return {
+        label: meta?.label || c.name,
+        bar: meta?.bar || "bg-slate-400",
+        percentage: Number(c.percentage) || 0,
+      };
+    });
   }, [assignment, cls]);
 
   // Date bounds dynamically derived from the active School Year's start and end dates
@@ -446,9 +466,17 @@ export default function AssignmentActivities({ admin = false }) {
     );
 
   const studentCount = cls.students?.length ?? 0;
+  const teacherName = assignment?.teacher?.name || "Unassigned";
+  const teacherInitials = teacherName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Page header */}
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -461,7 +489,7 @@ export default function AssignmentActivities({ admin = false }) {
           <button
             disabled={!assignment}
             onClick={openCreateForm}
-            className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+            className="rounded-lg bg-[#000062] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#00004d] disabled:opacity-50"
           >
             Create Activity
           </button>
@@ -469,71 +497,116 @@ export default function AssignmentActivities({ admin = false }) {
       </header>
 
       {!assignments.length ? (
-        <p className="rounded-xl border bg-white p-8 text-center text-gray-500">
+        <p className="rounded-xl border border-slate-200 bg-white p-8 text-center text-gray-500">
           No subject assignments available.
         </p>
       ) : (
         <>
-          {/* Filters: class/subject + term */}
-          <section className="grid gap-4 rounded-xl border bg-white p-5 md:grid-cols-2">
-            <label className="text-sm font-medium text-gray-700">
-              Class and subject
-              <select
-                value={assignmentId}
-                onChange={(e) => {
-                  setAssignmentId(e.target.value);
-                  const next = new URLSearchParams(params);
-                  next.set("assignmentId", e.target.value);
-                  next.delete("classId");
-                  setParams(next);
-                }}
-                className="mt-1 w-full rounded-lg border px-3 py-2.5"
-              >
-                {assignments.map((item) => (
-                  <option key={item._id} value={item._id}>
-                    {item.class?.name} · {item.class?.section} —{" "}
-                    {item.subject}
-                  </option>
-                ))}
-              </select>
-            </label>
+          {/* One unified card: filters on top, class summary strip below */}
+          <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+            {/* Filters: right edge aligns with the card grid below */}
+            <div className="grid gap-3 p-4 sm:grid-cols-[minmax(0,2fr)_minmax(200px,1fr)]">
+              <label className="block min-w-0">
+                <span className={FILTER_LABEL_CLASS}>Class and subject</span>
+                <div className="relative">
+                  <select
+                    value={assignmentId}
+                    onChange={(e) => {
+                      setAssignmentId(e.target.value);
+                      const next = new URLSearchParams(params);
+                      next.set("assignmentId", e.target.value);
+                      next.delete("classId");
+                      setParams(next);
+                    }}
+                    className={SELECT_CLASS}
+                  >
+                    {assignments.map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.class?.name} · {item.class?.section} —{" "}
+                        {item.subject}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={16}
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                </div>
+              </label>
 
-            <label className="text-sm font-medium text-gray-700">
-              Term
-              <select
-                value={periodId}
-                onChange={(e) => {
-                  setPeriodId(e.target.value);
-                  const next = new URLSearchParams(params);
-                  e.target.value
-                    ? next.set("periodId", e.target.value)
-                    : next.delete("periodId");
-                  setParams(next);
-                }}
-                className="mt-1 w-full rounded-lg border px-3 py-2.5"
-              >
-                <option value="">Select term</option>
-                {periods.map((item) => (
-                  <option key={item._id} value={item._id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <label className="block">
+                <span className={FILTER_LABEL_CLASS}>Term</span>
+                <div className="relative">
+                  <select
+                    value={periodId}
+                    onChange={(e) => {
+                      setPeriodId(e.target.value);
+                      const next = new URLSearchParams(params);
+                      e.target.value
+                        ? next.set("periodId", e.target.value)
+                        : next.delete("periodId");
+                      setParams(next);
+                    }}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Select term</option>
+                    {periods.map((item) => (
+                      <option key={item._id} value={item._id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={16}
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                </div>
+              </label>
+            </div>
+
+            {/* Class summary strip: details of the selected class */}
+            <div className="grid gap-4 rounded-b-xl border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:grid-cols-[1.3fr_0.7fr_1.5fr] sm:items-center">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#000062] text-xs font-semibold text-[#EABE3E]">
+                  {teacherInitials}
+                </div>
+                <div className="min-w-0">
+                  <span className={FILTER_LABEL_CLASS}>Teacher</span>
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {teacherName}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <span className={FILTER_LABEL_CLASS}>Enrolled</span>
+                <p className="text-sm font-semibold text-slate-900">
+                  {studentCount} {studentCount === 1 ? "student" : "students"}
+                </p>
+              </div>
+
+              <div>
+                <span className={FILTER_LABEL_CLASS}>Grading weights</span>
+                <div className="flex h-1.5 overflow-hidden rounded-full bg-slate-200">
+                  {gradingWeights.map((w) => (
+                    <div
+                      key={w.label}
+                      className={w.bar}
+                      style={{ width: `${w.percentage}%` }}
+                    />
+                  ))}
+                </div>
+                <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-slate-600">
+                  {gradingWeights.map((w) => (
+                    <span key={w.label} className="flex items-center gap-1.5">
+                      <span className={`h-2 w-2 rounded-full ${w.bar}`} />
+                      {w.label} {w.percentage}%
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
           </section>
-
-          {/* Context Banner — supplementary metadata only (no repeated class/subject/section) */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-800">
-            <span className="font-medium">
-              Teacher: {assignment?.teacher?.name || "Unassigned"}
-            </span>
-            <span className="text-blue-400">·</span>
-            <span>
-              {studentCount} {studentCount === 1 ? "student" : "students"} enrolled
-            </span>
-            <span className="text-blue-400">·</span>
-            <span>{gradingWeightsText}</span>
-          </div>
 
           {/* Activity cards grid */}
           <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -544,7 +617,7 @@ export default function AssignmentActivities({ admin = false }) {
               return (
                 <div
                   key={item._id}
-                  className="group relative flex flex-col rounded-xl border bg-white shadow-sm transition hover:border-blue-300 hover:shadow-md"
+                  className="group relative flex flex-col rounded-xl border border-slate-200 bg-white shadow-sm transition hover:border-[#000062]/40 hover:shadow-md"
                 >
                   {/* Card body */}
                   <div className="flex-1 p-5 pb-3">
@@ -555,7 +628,7 @@ export default function AssignmentActivities({ admin = false }) {
                             `${admin ? "/admin" : "/teacher"}/scores?assignmentId=${assignmentId}&periodId=${periodId}&activityId=${item._id}`
                           )
                         }
-                        className="cursor-pointer font-semibold text-gray-900 transition hover:text-blue-600"
+                        className="cursor-pointer font-semibold text-gray-900 transition hover:text-[#000062]"
                         title="Enter scores for this activity"
                       >
                         {item.title}
@@ -622,9 +695,13 @@ export default function AssignmentActivities({ admin = false }) {
                         {CATEGORY_LABEL[item.gradingCategory] ||
                           item.gradingCategory?.replaceAll("_", " ")}
                       </span>
-                      <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-700">
-                        {item.type?.replaceAll("_", " ")}
-                      </span>
+                      {/* Hide the type chip when it just repeats the category label */}
+                      {item.type?.replaceAll("_", " ") !==
+                        (CATEGORY_LABEL[item.gradingCategory] || "").toLowerCase() && (
+                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium capitalize text-slate-700">
+                          {item.type?.replaceAll("_", " ")}
+                        </span>
+                      )}
                     </div>
 
                     {/* Points + human-readable formatted date */}
@@ -646,7 +723,7 @@ export default function AssignmentActivities({ admin = false }) {
                           `${admin ? "/admin" : "/teacher"}/scores?assignmentId=${assignmentId}&periodId=${periodId}&activityId=${item._id}`
                         )
                       }
-                      className="flex items-center gap-1 text-xs font-semibold text-blue-600 transition hover:text-blue-800"
+                      className="flex items-center gap-1 text-xs font-semibold text-[#000062] transition hover:text-[#00004d]"
                     >
                       Enter Scores <ArrowRight size={13} />
                     </button>
@@ -657,7 +734,7 @@ export default function AssignmentActivities({ admin = false }) {
           </section>
 
           {filteredActivities.length === 0 && (
-            <p className="rounded-xl border border-dashed bg-white p-8 text-center text-gray-500">
+            <p className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-gray-500">
               No activities for this subject and term.
             </p>
           )}
@@ -700,7 +777,7 @@ export default function AssignmentActivities({ admin = false }) {
                 maxLength={100}
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-[#000062] focus:outline-none focus:ring-1 focus:ring-[#000062]"
               />
             </label>
 
@@ -712,7 +789,7 @@ export default function AssignmentActivities({ admin = false }) {
                 onChange={(e) =>
                   setForm({ ...form, description: e.target.value })
                 }
-                className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-[#000062] focus:outline-none focus:ring-1 focus:ring-[#000062]"
                 rows={3}
               />
             </label>
@@ -723,7 +800,7 @@ export default function AssignmentActivities({ admin = false }) {
                 <select
                   value={form.gradingCategory}
                   onChange={(e) => changeCategory(e.target.value)}
-                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-[#000062] focus:outline-none focus:ring-1 focus:ring-[#000062]"
                 >
                   <option value="written_work">Written Work</option>
                   <option value="performance_task">Performance Task</option>
@@ -736,7 +813,7 @@ export default function AssignmentActivities({ admin = false }) {
                 <select
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
-                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-[#000062] focus:outline-none focus:ring-1 focus:ring-[#000062]"
                 >
                   {CATEGORIES[form.gradingCategory].map((type) => (
                     <option key={type} value={type}>
@@ -775,7 +852,7 @@ export default function AssignmentActivities({ admin = false }) {
                       setForm({ ...form, totalPoints: String(num) });
                     }
                   }}
-                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-[#000062] focus:outline-none focus:ring-1 focus:ring-[#000062]"
                 />
               </label>
 
@@ -788,7 +865,7 @@ export default function AssignmentActivities({ admin = false }) {
                   min={dateBounds.min}
                   max={dateBounds.max}
                   onChange={(e) => setForm({ ...form, date: e.target.value })}
-                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="mt-1 w-full rounded border px-3 py-2 text-gray-900 focus:border-[#000062] focus:outline-none focus:ring-1 focus:ring-[#000062]"
                 />
               </label>
             </div>
@@ -806,7 +883,7 @@ export default function AssignmentActivities({ admin = false }) {
               </button>
               <button
                 disabled={saving}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white transition hover:bg-blue-700 disabled:opacity-50"
+                className="rounded-lg bg-[#000062] px-4 py-2 text-sm text-white transition hover:bg-[#00004d] disabled:opacity-50"
               >
                 {saving
                   ? "Saving..."
